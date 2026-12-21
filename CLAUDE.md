@@ -30,3 +30,6 @@ Todavía no hay framework de tests configurado.
   - Tailwind se integra vía Turbopack con `@tailwindcss/turbopack` (sin configuración de PostCSS). Los tokens del tema están en `app/globals.css` dentro de `@theme inline`.
 - Las props de rutas usan los tipos globales generados (p. ej. `LayoutProps<"/">`, `PageProps<...>`) en `.next/types`, que crean `next dev`/`next build`.
 - Alias de rutas: `@/*` → raíz del proyecto.
+
+## Skills
+Usa siempre /frontend-design para diseñar la interfaz de usuario.
