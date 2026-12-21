@@ -15,6 +15,7 @@ const pressStart2P = Press_Start_2P({
 
 const jetBrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "700"],
   subsets: ["latin"],
   adjustFontFallback: false,
 });
