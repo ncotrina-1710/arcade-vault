@@ -14,3 +14,10 @@ https://github.com/Klerith/fernando-skills
 ```bash
 npx skills@latest add Klerith/fernando-skills
 ```
+
+## Comandos
+
+- `npm run dev` — servidor de desarrollo (Turbopack) en http://localhost:3000
+- `npm run build` — build de producción (también verifica tipos)
+- `npm run start` — sirve el build de producción
+- `npm run lint` — ESLint (flat config, `eslint-config-next` core-web-vitals + typescript)
