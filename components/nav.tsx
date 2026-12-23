@@ -17,9 +17,13 @@ export function Nav() {
     router.push(href);
   };
 
+  const home = pathname === "/" ? "active" : "";
   const library =
-    pathname === "/" || pathname.startsWith("/juegos/") ? "active" : "";
+    pathname === "/biblioteca" || pathname.startsWith("/juegos/")
+      ? "active"
+      : "";
   const salon = pathname === "/salon" ? "active" : "";
+  const about = pathname === "/acerca" ? "active" : "";
   const auth = pathname === "/acceso" ? "active" : "";
 
   return (
@@ -32,11 +36,17 @@ export function Nav() {
           </div>
         </div>
         <div className="links">
-          <Link className={library} href="/" onClick={close}>
+          <Link className={home} href="/" onClick={close}>
+            Inicio
+          </Link>
+          <Link className={library} href="/biblioteca" onClick={close}>
             Biblioteca
           </Link>
           <Link className={salon} href="/salon" onClick={close}>
             Salón de la Fama
+          </Link>
+          <Link className={about} href="/acerca" onClick={close}>
+            Acerca de
           </Link>
         </div>
         <div className="spacer"></div>
@@ -73,11 +83,17 @@ export function Nav() {
         >
           MENÚ
         </div>
-        <Link className={library} href="/" onClick={close}>
+        <Link className={home} href="/" onClick={close}>
+          Inicio
+        </Link>
+        <Link className={library} href="/biblioteca" onClick={close}>
           Biblioteca
         </Link>
         <Link className={salon} href="/salon" onClick={close}>
           Salón de la Fama
+        </Link>
+        <Link className={about} href="/acerca" onClick={close}>
+          Acerca de
         </Link>
         <Link className={auth} href="/acceso" onClick={close}>
           {user ? "Cuenta" : "Iniciar Sesión"}
