@@ -1,6 +1,6 @@
 # SPEC 02 — Pantalla de Inicio
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-22
 > **Objetivo:** Portar a Next.js, como copia exacta, la pantalla de Inicio de `references/templates/home-about/` en `/`, mover la Biblioteca a `/biblioteca` y añadir al menú los enlaces Inicio y Acerca de.
