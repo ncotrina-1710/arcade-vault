@@ -1,6 +1,6 @@
 # SPEC 01 — MVP visual de Arcade Vault
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** —
 > **Fecha:** 2026-12-21
 > **Objetivo:** Portar a Next.js, como copia exacta y sin juegos reales, las cinco pantallas de `references/templates/`.
@@ -113,52 +113,52 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 
 **General**
 
-- [ ] `npm run lint` y `npm run build` terminan sin errores.
-- [ ] Las cinco pantallas cargan sin errores ni avisos de hidratación en la consola.
-- [ ] A 1440 px y a 390 px de ancho, cada pantalla muestra los mismos textos, colores y distribución que `Arcade Vault.html`.
-- [ ] `app/globals.css` no tiene cambios visuales respecto a su estado actual.
+- [x] `npm run lint` y `npm run build` terminan sin errores.
+- [x] Las cinco pantallas cargan sin errores ni avisos de hidratación en la consola.
+- [x] A 1440 px y a 390 px de ancho, cada pantalla muestra los mismos textos, colores y distribución que `Arcade Vault.html`.
+- [x] `app/globals.css` no tiene cambios visuales respecto a su estado actual.
 
 **Navegación**
 
-- [ ] Las cinco rutas se pueden abrir directamente y recargar.
-- [ ] El botón atrás del navegador vuelve a la pantalla anterior.
-- [ ] A 840 px o menos, el botón `≡` abre el panel. El panel se cierra al pulsar el fondo o un enlace.
-- [ ] `/xyz`, `/juegos/xyz` y `/juegos/xyz/jugar` muestran la pantalla 404 con el tema.
+- [x] Las cinco rutas se pueden abrir directamente y recargar.
+- [x] El botón atrás del navegador vuelve a la pantalla anterior.
+- [x] A 840 px o menos, el botón `≡` abre el panel. El panel se cierra al pulsar el fondo o un enlace.
+- [x] `/xyz`, `/juegos/xyz` y `/juegos/xyz/jugar` muestran la pantalla 404 con el tema.
 
 **Biblioteca**
 
-- [ ] Sin filtros se ven 8 tarjetas.
-- [ ] El buscador filtra por título sin distinguir mayúsculas y se combina con la categoría.
-- [ ] Una búsqueda sin coincidencias muestra `NO HAY RESULTADOS`.
-- [ ] Pulsar una tarjeta o su botón JUGAR abre `/juegos/[id]`.
+- [x] Sin filtros se ven 8 tarjetas.
+- [x] El buscador filtra por título sin distinguir mayúsculas y se combina con la categoría.
+- [x] Una búsqueda sin coincidencias muestra `NO HAY RESULTADOS`.
+- [x] Pulsar una tarjeta o su botón JUGAR abre `/juegos/[id]`.
 
 **Detalle**
 
-- [ ] Se ven 10 filas de ranking, con las tres primeras destacadas.
-- [ ] JUGAR AHORA abre `/juegos/[id]/jugar` y VOLVER AL VAULT lleva a `/`.
+- [x] Se ven 10 filas de ranking, con las tres primeras destacadas.
+- [x] JUGAR AHORA abre `/juegos/[id]/jugar` y VOLVER AL VAULT lleva a `/`.
 
 **Reproductor**
 
-- [ ] La puntuación sube sola al entrar.
-- [ ] PAUSA detiene la puntuación, muestra `EN PAUSA` y cambia el botón a REANUDAR.
-- [ ] FIN detiene la puntuación y abre el modal con la puntuación final.
-- [ ] GUARDAR PUNTUACIÓN muestra `▸ PUNTUACIÓN GUARDADA_` y no escribe nada en `localStorage`.
-- [ ] JUGAR DE NUEVO cierra el modal y reinicia puntos, vidas y nivel.
-- [ ] El HUD muestra el nombre del usuario, o `INVITADO` si no lo hay, también tras recargar.
+- [x] La puntuación sube sola al entrar.
+- [x] PAUSA detiene la puntuación, muestra `EN PAUSA` y cambia el botón a REANUDAR.
+- [x] FIN detiene la puntuación y abre el modal con la puntuación final.
+- [x] GUARDAR PUNTUACIÓN muestra `▸ PUNTUACIÓN GUARDADA_` y no escribe nada en `localStorage`.
+- [x] JUGAR DE NUEVO cierra el modal y reinicia puntos, vidas y nivel.
+- [x] El HUD muestra el nombre del usuario, o `INVITADO` si no lo hay, también tras recargar.
 
 **Acceso y sesión**
 
-- [ ] CREAR CUENTA muestra el campo de correo e INICIAR SESIÓN lo oculta.
-- [ ] Enviar el formulario guarda el usuario en mayúsculas, con 10 caracteres como máximo, y lleva a `/`.
-- [ ] Enviar el formulario sin usuario entra como `PLAYER1`.
-- [ ] El usuario se conserva al recargar.
-- [ ] Pulsar el nombre en la barra cierra la sesión y borra `av_user`.
-- [ ] JUGAR COMO INVITADO lleva a `/` sin usuario.
+- [x] CREAR CUENTA muestra el campo de correo e INICIAR SESIÓN lo oculta.
+- [x] Enviar el formulario guarda el usuario en mayúsculas, con 10 caracteres como máximo, y lleva a `/`.
+- [x] Enviar el formulario sin usuario entra como `PLAYER1`.
+- [x] El usuario se conserva al recargar.
+- [x] Pulsar el nombre en la barra cierra la sesión y borra `av_user`.
+- [x] JUGAR COMO INVITADO lleva a `/` sin usuario.
 
 **Salón de la fama**
 
-- [ ] Hay una pestaña por juego. Al cambiarla se actualizan el podio y la tabla de 12 filas.
-- [ ] La fila `TU MEJOR MARCA EN …` aparece solo si hay usuario.
+- [x] Hay una pestaña por juego. Al cambiarla se actualizan el podio y la tabla de 12 filas.
+- [x] La fila `TU MEJOR MARCA EN …` aparece solo si hay usuario.
 
 ## Decisiones
 
