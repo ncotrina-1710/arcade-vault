@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useState, type FormEvent } from "react";
+import { sendContact, type ContactState } from "@/app/acerca/actions";
 
 type HighlightKind = "HEART" | "BROWSER" | "PLANT";
 
@@ -85,17 +86,23 @@ export function About() {
   useReveal();
 
   const [form, setForm] = useState({ name: "", email: "", msg: "" });
-  const [sent, setSent] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
+  const [state, formAction, isPending] = useActionState(sendContact, { status: "idle" });
+  // Último resultado del servidor ya atendido: el éxito cerrado con ENVIAR OTRO MENSAJE
+  // o el error cuyo shake ya terminó. Cada envío devuelve un objeto nuevo.
+  const [dismissed, setDismissed] = useState<ContactState | null>(null);
+  const [shaken, setShaken] = useState<ContactState | null>(null);
+
+  const sent = state.status === "success" && state !== dismissed ? state.name : null;
+  const error = state.status === "error" && !isPending ? state.message : null;
+  const errorShake = state.status === "error" && state !== shaken;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.msg.trim()) {
+      e.preventDefault();
       setShake(true);
       setTimeout(() => setShake(false), 400);
-      return;
     }
-    setSent(form.name.trim());
   };
 
   return (
@@ -158,12 +165,20 @@ export function About() {
             </div>
           </div>
 
-          <form className={"contact-form" + (shake ? " shake" : "")} onSubmit={onSubmit}>
+          <form
+            className={"contact-form" + (shake || errorShake ? " shake" : "")}
+            action={formAction}
+            onSubmit={onSubmit}
+            onAnimationEnd={(e) => {
+              if (e.target === e.currentTarget) setShaken(state);
+            }}
+          >
             {!sent ? (
               <>
                 <div className="field">
                   <label>NOMBRE</label>
                   <input
+                    name="name"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="px_kai"
@@ -173,6 +188,7 @@ export function About() {
                   <label>CORREO ELECTRÓNICO</label>
                   <input
                     type="email"
+                    name="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="jugador@vault.gg"
@@ -182,14 +198,25 @@ export function About() {
                   <label>MENSAJE</label>
                   <textarea
                     rows={5}
+                    name="msg"
                     value={form.msg}
                     onChange={(e) => setForm({ ...form, msg: e.target.value })}
                     placeholder="Cuéntanos qué tienes en mente…"
                   ></textarea>
                 </div>
-                <button className="btn xl press" type="submit" style={{ width: "100%" }}>
-                  ▶  ENVIAR MENSAJE
+                <button
+                  className="btn xl press"
+                  type="submit"
+                  style={{ width: "100%" }}
+                  disabled={isPending}
+                >
+                  {isPending ? "▶  ENVIANDO…" : "▶  ENVIAR MENSAJE"}
                 </button>
+                {error && (
+                  <p className="contact-error" role="alert">
+                    {error}
+                  </p>
+                )}
               </>
             ) : (
               <div className="terminal-success">
@@ -215,7 +242,7 @@ export function About() {
                       className="btn ghost"
                       type="button"
                       onClick={() => {
-                        setSent(null);
+                        setDismissed(state);
                         setForm({ name: "", email: "", msg: "" });
                       }}
                     >
