@@ -20,7 +20,7 @@
 - Estado de envío: el botón muestra `▶  ENVIANDO…` y queda deshabilitado.
 - Estado de error: shake y una línea de error bajo el botón, conservando lo escrito.
 - Estado de éxito: la terminal `VAULT-OS // TERMINAL` del template, solo cuando Resend confirma el envío.
-- Variables de entorno `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`, documentadas en `.env.example`.
+- Variables de entorno `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`, documentadas en `.env.template`.
 - Bloque CSS `ABOUT PAGE` de `references/templates/home-about/styles.css` añadido a `app/globals.css`, más una regla para la línea de error.
 
 **Fuera de alcance (para futuras specs):**
@@ -84,7 +84,7 @@ El detalle técnico del fallo se registra con `console.error` en el servidor. Nu
 | `home-about/about.jsx`                 | `app/acerca/page.tsx`, `components/about.tsx`        |
 | — (envío simulado en `onSubmit`)       | `app/acerca/actions.ts`                              |
 | `home-about/styles.css` (ABOUT PAGE)   | `app/globals.css`                                    |
-| —                                      | `.env.example`                                       |
+| —                                      | `.env.template`                                      |
 
 - `app/acerca/page.tsx` es una página de servidor que renderiza `<About />`.
 - `components/about.tsx` es `"use client"` e incluye `HighlightIcon` y el hook de aparición. No los exporta.
@@ -98,7 +98,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 1. **CSS.** Copiar a `app/globals.css`, dentro de `@layer components` y con la misma sangría del resto, el bloque `ABOUT PAGE` de `home-about/styles.css` (líneas 1071–1147). No copiar `/* misc */ .divider`, que ya existe. Prueba: `npm run build` pasa e Inicio se ve igual.
 2. **Página Acerca de, hero y divisor.** Crear `components/about.tsx` con el hook de aparición, `HighlightIcon`, el hero y el divisor. Crear `app/acerca/page.tsx`. Prueba: `/acerca` ya no muestra la 404 y el menú marca Acerca de como activo.
 3. **Contacto con envío simulado.** Añadir la sección de contacto copiada del template: intro, consejos, formulario con shake y terminal de éxito, con el `onSubmit` local del template. Prueba: enviar con campos vacíos hace shake; con todo relleno aparece la terminal y ENVIAR OTRO MENSAJE vuelve al formulario vacío.
-4. **Server Action.** Instalar `resend`. Crear `app/acerca/actions.ts` con `ContactState`, la validación y la llamada a `resend.emails.send`. Crear `.env.example` con las tres variables y sus comentarios. Prueba: `npm run build` pasa sin `.env.local`.
+4. **Server Action.** Instalar `resend`. Crear `app/acerca/actions.ts` con `ContactState`, la validación y la llamada a `resend.emails.send`. Completar `.env.template` (ya existe y es la única plantilla que `.gitignore` permite) con las tres variables y sus comentarios. Prueba: `npm run build` pasa sin `.env.local`.
 5. **Conectar el formulario.** Cambiar el formulario a `action` + `useActionState`. Añadir `name` a los inputs y conservar el shake del cliente antes de enviar. Mostrar `▶  ENVIANDO…` mientras `isPending`. Mostrar la terminal con el nombre devuelto en éxito. En error, hacer shake y mostrar la línea de error, conservando lo escrito. Añadir en `globals.css` la regla de la línea de error con `var(--mono)` y el rojo/magenta del tema. Prueba: con `.env.local` válido llega el correo; sin él se ve la línea de error.
 
 ## Criterios de aceptación
@@ -110,7 +110,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 - [ ] A 1440 px y a 390 px de ancho, Acerca de muestra los mismos textos, colores y distribución que `home-about/arcade-vault-standalone.html`.
 - [ ] Inicio y las pantallas de SPEC 01 se ven igual que antes de este cambio.
 - [ ] `app/globals.css` no contiene el bloque `GAMEPAD`.
-- [ ] `.env.example` existe con `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`, y `.env.local` no está en git.
+- [ ] `.env.template` existe con `RESEND_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL`, y `.env.local` no está en git.
 - [ ] `RESEND_API_KEY` no aparece en ningún archivo enviado al navegador.
 
 **Acerca de**
@@ -148,6 +148,8 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 - **No:** honeypot ni rate limit por IP. El usuario no los eligió; el rate limit en memoria no es fiable en serverless.
 - **Sí:** si faltan variables, error controlado al enviar y no en el build. La página carga y el build pasa en entornos sin claves. Lo eligió el usuario.
 - **Sí:** mensajes de error genéricos al jugador y detalle en `console.error`. No se filtran datos internos.
+- **Sí:** documentar las variables en `.env.template`, que ya existía y es la única plantilla que `.gitignore` deja versionar (`.env*` con la excepción `!.env.template`). Lo eligió el usuario durante la implementación.
+- **No:** `.env.example`. `.gitignore` lo ignora y habría dos plantillas.
 - **Sí:** copiar el bloque `ABOUT PAGE` sin `/* misc */ .divider`, que ya está en `globals.css`.
 - **Sí:** copia exacta de los textos del template, siguiendo el criterio de SPEC 01 y 02.
 - **Sí:** `components/about.tsx` cliente con `app/acerca/page.tsx` de servidor. Sigue el patrón de `home.tsx`.
@@ -156,7 +158,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 
 | Riesgo | Mitigación |
 | ------ | ---------- |
-| Con `onboarding@resend.dev`, Resend solo entrega a la dirección de la cuenta. Si `CONTACT_TO_EMAIL` es otra, el envío falla. | Documentarlo en `.env.example`. El fallo se ve como error controlado y queda en `console.error`. |
+| Con `onboarding@resend.dev`, Resend solo entrega a la dirección de la cuenta. Si `CONTACT_TO_EMAIL` es otra, el envío falla. | Documentarlo en `.env.template`. El fallo se ve como error controlado y queda en `console.error`. |
 | `@keyframes shake` y `pxblink` son nuevos y podrían chocar con nombres futuros. | Hoy no existen en `globals.css` (comprobado con grep). |
 | Las clases `.field` y `.btn.ghost` ya existen por la pantalla de acceso; el bloque nuevo podría alterarlas. | El bloque solo añade reglas bajo `.contact-form`. El criterio exige que SPEC 01 no cambie. |
 | La API key podría acabar en el bundle del cliente si se importa mal. | Solo `app/acerca/actions.ts` lee `process.env.RESEND_API_KEY`, y empieza con `"use server"`. Sin prefijo `NEXT_PUBLIC_`. |
