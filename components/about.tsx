@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useState, type SubmitEvent } from "react";
 import { sendContact, type ContactState } from "@/app/acerca/actions";
 
 type HighlightKind = "HEART" | "BROWSER" | "PLANT";
@@ -97,7 +97,7 @@ export function About() {
   const error = state.status === "error" && !isPending ? state.message : null;
   const errorShake = state.status === "error" && state !== shaken;
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     if (!form.name.trim() || !form.email.trim() || !form.msg.trim()) {
       e.preventDefault();
       setShake(true);
