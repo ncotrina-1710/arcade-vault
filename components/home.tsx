@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { GAMES, type Game } from "@/lib/data";
 
 type FeatureKind = "GAMEPAD" | "FREE" | "TROPHY" | "ROCKET";
 
@@ -130,6 +131,20 @@ function FloatingSilhouettes() {
           <rect x="18" y="11" width="2" height="2" fill="#0a0a0f" />
         </g>
       </svg>
+    </div>
+  );
+}
+
+function MiniCard({ game, onClick }: { game: Game; onClick: () => void }) {
+  return (
+    <div className="mini-card" onClick={onClick}>
+      <div className="mini-cover">
+        <div className={"cover-bg " + game.cover}></div>
+      </div>
+      <div className="mini-meta">
+        <div className="mini-title">{game.title}</div>
+        <div className="mini-cat">{game.cat}</div>
+      </div>
     </div>
   );
 }
@@ -292,6 +307,50 @@ export function Home() {
               <FeatureIcon kind={f.i} />
               <div className="ft-title pixel">{f.t}</div>
               <div className="ft-desc">{f.d}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* GAMES PREVIEW */}
+      <section className="home-section reveal">
+        <div className="section-head">
+          <div className="kicker pixel neon-cyan">{"// 02"}</div>
+          <h2 className="section-title">JUEGOS DISPONIBLES AHORA</h2>
+          <div className="section-rule"></div>
+        </div>
+        <div className="mini-rail">
+          {GAMES.slice(0, 6).map((g) => (
+            <MiniCard
+              key={g.id}
+              game={g}
+              onClick={() => router.push(`/juegos/${g.id}`)}
+            />
+          ))}
+        </div>
+        <div style={{ textAlign: "center", marginTop: 24 }}>
+          <button className="btn lg" onClick={() => router.push("/biblioteca")}>
+            VER TODOS LOS JUEGOS →
+          </button>
+        </div>
+      </section>
+
+      {/* STATS */}
+      <section className="home-stats reveal">
+        <div className="stats-inner">
+          {[
+            { n: "12+", u: "JUEGOS", s: "Y CONTANDO" },
+            { n: "MILES", u: "DE PARTIDAS", s: "JUGADAS CADA DÍA" },
+            { n: "GLOBAL", u: "RANKING", s: "COMPITE CON EL MUNDO" },
+          ].map((st, i) => (
+            <div
+              key={i}
+              className="stat-block"
+              style={{ transitionDelay: i * 90 + "ms" }}
+            >
+              <div className="stat-n neon-yellow">{st.n}</div>
+              <div className="stat-u pixel">{st.u}</div>
+              <div className="stat-s">{st.s}</div>
             </div>
           ))}
         </div>
