@@ -16,7 +16,7 @@ export default function NotFound() {
       >
         404 · PANTALLA NO ENCONTRADA
       </div>
-      <button className="btn ghost" onClick={() => router.push("/")}>
+      <button className="btn ghost" onClick={() => router.push("/biblioteca")}>
         VOLVER AL VAULT
       </button>
     </div>

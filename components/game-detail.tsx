@@ -67,7 +67,7 @@ export function GameDetail({ game }: { game: Game }) {
             </button>
             <button
               className="btn ghost lg"
-              onClick={() => router.push("/")}
+              onClick={() => router.push("/biblioteca")}
             >
               VOLVER AL VAULT
             </button>
