@@ -2,15 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { GAMES, seededScores } from "@/lib/data";
+import { seededScores, type Game } from "@/lib/data";
 import { useUser } from "@/lib/user";
 
 const TOP_CLASSES = [" top1", " top2", " top3"];
 
-export function HallOfFame() {
+export function HallOfFame({ games }: { games: Game[] }) {
   const router = useRouter();
   const user = useUser();
-  const [game, setGame] = useState(GAMES[0]);
+  const [game, setGame] = useState(games[0]);
   const rows = useMemo(
     () => seededScores(game.id.length * 23 + 7, 12),
     [game.id],
@@ -29,7 +29,7 @@ export function HallOfFame() {
       </div>
 
       <div className="hall-tabs">
-        {GAMES.map((g) => (
+        {games.map((g) => (
           <button
             key={g.id}
             className={"chip" + (game.id === g.id ? " active" : "")}

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { GAMES, type Game } from "@/lib/data";
+import type { Game } from "@/lib/data";
 
 type FeatureKind = "GAMEPAD" | "FREE" | "TROPHY" | "ROCKET";
 
@@ -219,7 +219,7 @@ function FeatureIcon({ kind }: { kind: FeatureKind }) {
   return null;
 }
 
-export function Home() {
+export function Home({ games }: { games: Game[] }) {
   const router = useRouter();
   useReveal();
 
@@ -320,7 +320,7 @@ export function Home() {
           <div className="section-rule"></div>
         </div>
         <div className="mini-rail">
-          {GAMES.slice(0, 6).map((g) => (
+          {games.slice(0, 6).map((g) => (
             <MiniCard
               key={g.id}
               game={g}
