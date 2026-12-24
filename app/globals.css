@@ -814,6 +814,9 @@
     animation: typewriter 1.6s steps(22) forwards, caret 0.8s steps(1) infinite;
     width: 0;
   }
+  .toast-saved.error { color: var(--magenta); text-shadow: 0 0 8px var(--magenta); border-right-color: var(--magenta); }
+  /* Modal de juegos que no guardan puntuaciones (simulados o sin Supabase) */
+  .modal .save-note { margin: 22px 0 12px; font-family: var(--pixel); font-size: 10px; line-height: 1.6; color: var(--ink-dim); letter-spacing: 0.12em; }
   @keyframes typewriter { to { width: 22ch; } }
   @keyframes caret { 50% { border-color: transparent; } }
 

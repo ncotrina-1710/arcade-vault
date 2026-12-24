@@ -1,6 +1,6 @@
 # SPEC 06 — Leaderboard y tabla de juegos
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 05
 > **Fecha:** 2026-12-23
 > **Objetivo:** Crear en Supabase las tablas `games` y `scores`, leer el catálogo desde `games` en todas las pantallas y sustituir los rankings falsos por puntuaciones reales que se guardan desde el modal FIN DEL JUEGO.

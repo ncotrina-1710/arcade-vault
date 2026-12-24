@@ -6,6 +6,7 @@ import { ENGINES } from "@/games/registry";
 import type { GameInstance, GameStats } from "@/games/types";
 import type { Game } from "@/lib/data";
 import { useUser } from "@/lib/user";
+import { saveScore } from "@/app/juegos/[id]/jugar/actions";
 
 // En la simulación las vidas nunca bajan de 3.
 const START: GameStats = { score: 0, lives: 3, level: 1 };
@@ -18,7 +19,12 @@ const CONTROLS = [
   ["P / ESC", "PAUSA"],
 ] as const;
 
-export function GamePlayer({ game }: { game: Game }) {
+type GamePlayerProps = {
+  game: Game;
+  canSave: boolean; // juego con motor real y Supabase configurado
+};
+
+export function GamePlayer({ game, canSave }: GamePlayerProps) {
   const router = useRouter();
   const user = useUser();
   const createGame = ENGINES[game.id];
@@ -30,6 +36,7 @@ export function GamePlayer({ game }: { game: Game }) {
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   // El usuario llega después del primer render: el nombre se deriva de él
   // mientras no se edite en el modal.
   const [editedName, setEditedName] = useState<string | null>(null);
@@ -128,8 +135,20 @@ export function GamePlayer({ game }: { game: Game }) {
     setPaused(false);
     setOver(false);
     setSaved(false);
+    setSaveFailed(false);
     setReady(true);
     engineRef.current?.restart();
+  };
+
+  const save = async () => {
+    let ok = false;
+    try {
+      ({ ok } = await saveScore(game.id, name, score));
+    } catch {
+      // Sin red o servidor caído: la llamada a la Server Action falla.
+    }
+    setSaved(ok);
+    setSaveFailed(!ok);
   };
 
   return (
@@ -283,19 +302,30 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{score.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) =>
-                    setEditedName(e.target.value.toUpperCase().slice(0, 10))
-                  }
-                  placeholder="TUS INICIALES"
-                />
-                <button className="btn yellow" onClick={() => setSaved(true)}>
-                  GUARDAR PUNTUACIÓN
-                </button>
+            {!canSave ? (
+              <div className="save-note">
+                ESTE JUEGO AÚN NO GUARDA PUNTUACIONES
               </div>
+            ) : !saved ? (
+              <>
+                <div className="input-row">
+                  <input
+                    value={name}
+                    onChange={(e) =>
+                      setEditedName(e.target.value.toUpperCase().slice(0, 10))
+                    }
+                    placeholder="TUS INICIALES"
+                  />
+                  <button className="btn yellow" onClick={save}>
+                    GUARDAR PUNTUACIÓN
+                  </button>
+                </div>
+                {saveFailed && (
+                  <div className="toast-saved error" role="alert">
+                    ▸ NO SE PUDO GUARDAR_
+                  </div>
+                )}
+              </>
             ) : (
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
             )}
