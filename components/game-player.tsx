@@ -10,6 +10,14 @@ import { useUser } from "@/lib/user";
 // En la simulación las vidas nunca bajan de 3.
 const START: GameStats = { score: 0, lives: 3, level: 1 };
 
+// Leyenda del overlay de inicio de los juegos con motor.
+const CONTROLS = [
+  ["← →", "ROTAR"],
+  ["↑", "PROPULSAR"],
+  ["ESPACIO", "DISPARAR"],
+  ["P / ESC", "PAUSA"],
+] as const;
+
 export function GamePlayer({ game }: { game: Game }) {
   const router = useRouter();
   const user = useUser();
@@ -17,6 +25,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameInstance | null>(null);
   const [{ score, lives, level }, setStats] = useState(START);
+  // Solo con motor: la partida espera a que se pulse Space.
+  const [ready, setReady] = useState(true);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -34,12 +44,67 @@ export function GamePlayer({ game }: { game: Game }) {
       onGameOver: () => setOver(true),
     });
     engineRef.current = engine;
-    engine.start(); // TEMPORAL (Paso 5): en el Paso 6 lo sustituye el overlay + Space
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
   }, [createGame]);
+
+  const playing = !!createGame && !ready && !paused && !over;
+
+  const togglePause = () => {
+    const engine = engineRef.current;
+    if (!engine) {
+      setPaused((p) => !p);
+      return;
+    }
+    if (ready || over) return;
+    if (paused) engine.resume();
+    else engine.pause();
+    setPaused(!paused);
+  };
+
+  const finish = () => {
+    engineRef.current?.pause();
+    setOver(true);
+  };
+
+  // Teclas de la plataforma: Space empieza, P y Escape alternan la pausa. Las
+  // flechas y el disparo los gestiona el motor.
+  useEffect(() => {
+    if (!createGame) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement)
+        return;
+      const engine = engineRef.current;
+      if (!engine || over || e.repeat) return;
+      if (e.code === "Space" && ready && !paused) {
+        e.preventDefault();
+        engine.start();
+        setReady(false);
+      } else if ((e.code === "KeyP" || e.code === "Escape") && !ready) {
+        e.preventDefault();
+        if (paused) engine.resume();
+        else engine.pause();
+        setPaused(!paused);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createGame, ready, paused, over]);
+
+  // Ocultar la pestaña en plena partida la deja en pausa.
+  useEffect(() => {
+    if (!playing) return;
+    const onVisibility = () => {
+      if (!document.hidden) return;
+      engineRef.current?.pause();
+      setPaused(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [playing]);
 
   // Simulación para los juegos sin motor.
   useEffect(() => {
@@ -63,11 +128,8 @@ export function GamePlayer({ game }: { game: Game }) {
     setPaused(false);
     setOver(false);
     setSaved(false);
-    const engine = engineRef.current;
-    if (engine) {
-      engine.restart();
-      engine.start(); // TEMPORAL (Paso 5): en el Paso 6 vuelve al overlay de inicio
-    }
+    setReady(true);
+    engineRef.current?.restart();
   };
 
   return (
@@ -96,15 +158,31 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
         </div>
         <div className="hud-actions">
-          <button className="btn yellow" onClick={() => setPaused((p) => !p)}>
+          {/* blur(): que Space no vuelva a pulsar el botón en vez de disparar */}
+          <button
+            className="btn yellow"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              togglePause();
+            }}
+          >
             {paused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button className="btn magenta" onClick={() => setOver(true)}>
+          <button
+            className="btn magenta"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              finish();
+            }}
+          >
             FIN
           </button>
           <button
             className="btn ghost"
-            onClick={() => router.push(`/juegos/${game.id}`)}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              router.push(`/juegos/${game.id}`);
+            }}
           >
             SALIR
           </button>
@@ -127,6 +205,45 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="enemy e2"></div>
               <div className="enemy e3"></div>
               <div className="player-ship"></div>
+            </div>
+          )}
+          {createGame && ready && !paused && !over && (
+            <div
+              className="crt-content"
+              style={{ background: "rgba(0,0,0,0.6)", zIndex: 5, padding: 16 }}
+            >
+              <div>
+                <div
+                  className="pixel neon-yellow"
+                  style={{
+                    fontSize: "clamp(11px, 2.6vw, 18px)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  ▸ PULSA ESPACIO PARA EMPEZAR
+                </div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: 11,
+                    color: "var(--ink-dim)",
+                    marginTop: 14,
+                    letterSpacing: "0.16em",
+                    lineHeight: 2,
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "center",
+                    columnGap: "1.6em",
+                  }}
+                >
+                  {CONTROLS.map(([keys, action]) => (
+                    <span key={action} style={{ whiteSpace: "nowrap" }}>
+                      <span style={{ color: "var(--cyan)" }}>{keys}</span>{" "}
+                      {action}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
           {paused && (
