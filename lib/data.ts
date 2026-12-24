@@ -11,6 +11,7 @@ export type Game = {
   color: "cyan" | "magenta" | "green" | "yellow";
   best: number;
   plays: string; // ya formateado, p. ej. "12.4K"
+  playable: boolean; // tiene motor real y acepta puntuaciones
 };
 
 export type ScoreRow = {
@@ -20,6 +21,8 @@ export type ScoreRow = {
   date: string; // "DD/MM/2026"
 };
 
+// Seed de la tabla games y respaldo cuando Supabase no está disponible.
+// Cualquier cambio aquí debe ir también a la tabla games, y al revés.
 export const GAMES: Game[] = [
   {
     id: "bloque-buster",
@@ -31,6 +34,7 @@ export const GAMES: Game[] = [
     color: "cyan",
     best: 28450,
     plays: "12.4K",
+    playable: false,
   },
   {
     id: "caida",
@@ -42,6 +46,7 @@ export const GAMES: Game[] = [
     color: "magenta",
     best: 184220,
     plays: "31.8K",
+    playable: false,
   },
   {
     id: "serpentina",
@@ -53,6 +58,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 7820,
     plays: "9.1K",
+    playable: false,
   },
   {
     id: "gloton",
@@ -64,6 +70,7 @@ export const GAMES: Game[] = [
     color: "yellow",
     best: 96400,
     plays: "27.2K",
+    playable: false,
   },
   {
     id: "invasores",
@@ -75,6 +82,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 54190,
     plays: "18.0K",
+    playable: false,
   },
   {
     id: "asteroides",
@@ -86,6 +94,7 @@ export const GAMES: Game[] = [
     color: "yellow",
     best: 41200,
     plays: "15.6K",
+    playable: true,
   },
   {
     id: "ranaria",
@@ -97,6 +106,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 18900,
     plays: "6.4K",
+    playable: false,
   },
   {
     id: "duelo-pixel",
@@ -108,6 +118,7 @@ export const GAMES: Game[] = [
     color: "cyan",
     best: 24,
     plays: "4.2K",
+    playable: false,
   },
 ];
 
