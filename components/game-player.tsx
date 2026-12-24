@@ -1,17 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ENGINES } from "@/games/registry";
+import type { GameInstance, GameStats } from "@/games/types";
 import type { Game } from "@/lib/data";
 import { useUser } from "@/lib/user";
 
-const START = { score: 0, level: 1 };
-const LIVES = 3; // la simulación nunca resta vidas
+// En la simulación las vidas nunca bajan de 3.
+const START: GameStats = { score: 0, lives: 3, level: 1 };
 
 export function GamePlayer({ game }: { game: Game }) {
   const router = useRouter();
   const user = useUser();
-  const [{ score, level }, setRun] = useState(START);
+  const createGame = ENGINES[game.id];
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<GameInstance | null>(null);
+  const [{ score, lives, level }, setStats] = useState(START);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -20,26 +25,49 @@ export function GamePlayer({ game }: { game: Game }) {
   const [editedName, setEditedName] = useState<string | null>(null);
   const name = editedName ?? user?.name ?? "INVITADO";
 
+  // Juego real: el motor dibuja en el canvas y avisa al HUD y al modal.
   useEffect(() => {
-    if (over || paused) return;
+    const canvas = canvasRef.current;
+    if (!createGame || !canvas) return;
+    const engine = createGame(canvas, {
+      onStats: setStats,
+      onGameOver: () => setOver(true),
+    });
+    engineRef.current = engine;
+    engine.start(); // TEMPORAL (Paso 5): en el Paso 6 lo sustituye el overlay + Space
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, [createGame]);
+
+  // Simulación para los juegos sin motor.
+  useEffect(() => {
+    if (createGame || over || paused) return;
     const t = setInterval(() => {
       const points = Math.floor(10 + Math.random() * 90);
-      setRun((run) => {
+      setStats((run) => {
         const next = run.score + points;
         return {
+          ...run,
           score: next,
           level: next % 2500 < 100 ? run.level + 1 : run.level,
         };
       });
     }, 220);
     return () => clearInterval(t);
-  }, [over, paused]);
+  }, [createGame, over, paused]);
 
   const restart = () => {
-    setRun(START);
+    setStats(START);
     setPaused(false);
     setOver(false);
     setSaved(false);
+    const engine = engineRef.current;
+    if (engine) {
+      engine.restart();
+      engine.start(); // TEMPORAL (Paso 5): en el Paso 6 vuelve al overlay de inicio
+    }
   };
 
   return (
@@ -58,7 +86,9 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(LIVES).trim() || "—"}</div>
+            <div className="v">
+              {lives > 0 ? "♥ ".repeat(lives).trim() : "—"}
+            </div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
@@ -83,13 +113,22 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor"></div>
-            <div className="enemy e1"></div>
-            <div className="enemy e2"></div>
-            <div className="enemy e3"></div>
-            <div className="player-ship"></div>
-          </div>
+          {createGame ? (
+            <canvas
+              ref={canvasRef}
+              width={800}
+              height={600}
+              className="game-canvas"
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor"></div>
+              <div className="enemy e1"></div>
+              <div className="enemy e2"></div>
+              <div className="enemy e3"></div>
+              <div className="player-ship"></div>
+            </div>
+          )}
           {paused && (
             <div
               className="crt-content"
