@@ -1,6 +1,6 @@
 # SPEC 04 — Conexión con Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 03
 > **Fecha:** 2026-12-23
 > **Objetivo:** Conectar la app de Next.js con el proyecto de Supabase `djmoosncrquaglsqikvp` mediante clientes de navegador y servidor y un proxy de sesión, sin crear nada en la base de datos ni cambiar la interfaz.
