@@ -1,6 +1,6 @@
 # SPEC 05 — Juego real ASTEROIDES
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-23
 > **Objetivo:** Portar a TypeScript el Asteroids de `references/started-games/02-asteroids/` como el juego ASTEROIDES (que sustituye a ROCAS en el catálogo) y hacer que `/juegos/asteroides/jugar` lo ejecute dentro del CRT, con el HUD, la pausa y el modal de fin de la plataforma.

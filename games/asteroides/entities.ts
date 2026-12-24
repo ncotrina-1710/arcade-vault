@@ -31,6 +31,20 @@ export const POINTS = [0, 100, 50, 20] as const; // puntos por tamaño
 
 export type AsteroidSize = 1 | 2 | 3;
 
+// ── Paleta neón (valores de app/globals.css) ─────────────────────────────────
+export const COLORS = {
+  yellow: "#f5ff00", // nave y partículas
+  magenta: "#ff006e", // llama, power-up e indicador 3x
+  cyan: "#00f5ff", // asteroides
+  ink: "#e6e9ff", // balas
+} as const;
+
+// Glow del mismo color que el trazo. Llamar entre ctx.save() y ctx.restore().
+export function glow(ctx: CanvasRenderingContext2D, color: string, blur = 10) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+}
+
 // ── Bullet ────────────────────────────────────────────────────────────────────
 export class Bullet {
   x: number;
@@ -57,10 +71,13 @@ export class Bullet {
   }
 
   draw(ctx: CanvasRenderingContext2D) {
-    ctx.fillStyle = "#fff";
+    ctx.save();
+    glow(ctx, COLORS.ink, 8);
+    ctx.fillStyle = COLORS.ink;
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -119,7 +136,8 @@ export class Asteroid {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = "#fff";
+    glow(ctx, COLORS.cyan);
+    ctx.strokeStyle = COLORS.cyan;
     ctx.lineWidth = 1.5;
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -162,18 +180,21 @@ export class PowerUp {
     if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
     const pulse = 0.85 + Math.sin(performance.now() / 150) * 0.15;
     ctx.save();
+    glow(ctx, COLORS.magenta, 12);
+    ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(Math.PI / 4);
-    ctx.strokeStyle = "#0ff";
+    ctx.strokeStyle = COLORS.magenta;
     ctx.lineWidth = 2;
     const r = this.radius * pulse;
     ctx.strokeRect(-r, -r, r * 2, r * 2);
     ctx.restore();
-    ctx.fillStyle = "#0ff";
+    ctx.fillStyle = COLORS.magenta;
     ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("3x", this.x, this.y);
+    ctx.restore();
   }
 }
 
@@ -258,7 +279,8 @@ export class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = "#fff";
+    glow(ctx, COLORS.yellow);
+    ctx.strokeStyle = COLORS.yellow;
     ctx.lineWidth = 1.5;
     ctx.lineJoin = "round";
 
@@ -277,7 +299,8 @@ export class Ship {
       ctx.moveTo(-8, -4);
       ctx.lineTo(-8 - rand(6, 14), 0);
       ctx.lineTo(-8, 4);
-      ctx.strokeStyle = "rgba(255, 130, 0, 0.85)";
+      glow(ctx, COLORS.magenta);
+      ctx.strokeStyle = COLORS.magenta;
       ctx.stroke();
     }
 
@@ -315,11 +338,15 @@ export class Particle {
 
   draw(ctx: CanvasRenderingContext2D) {
     const alpha = this.ttl / this.life;
-    ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+    ctx.save();
+    glow(ctx, COLORS.yellow, 6);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = COLORS.yellow;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
     ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
     ctx.stroke();
+    ctx.restore();
   }
 }

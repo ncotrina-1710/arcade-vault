@@ -6,6 +6,7 @@ import type { CreateGame, GameStats } from "../types";
 import {
   Asteroid,
   Bullet,
+  COLORS,
   H,
   Particle,
   POINTS,
@@ -15,6 +16,7 @@ import {
   Ship,
   W,
   dist,
+  glow,
   rand,
 } from "./entities";
 
@@ -252,11 +254,14 @@ export const createAsteroides: CreateGame = (canvas, callbacks) => {
   // lo muestra el HUD de React.
   function drawTripleShot() {
     if (ship.tripleShot <= 0) return;
+    ctx.save();
+    glow(ctx, COLORS.magenta);
     ctx.font = "15px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#0ff";
+    ctx.fillStyle = COLORS.magenta;
     ctx.fillText(`3x  ${ship.tripleShot.toFixed(1)}s`, 14, 26);
+    ctx.restore();
   }
 
   function draw() {
