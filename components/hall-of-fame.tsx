@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Game, ScoreRow } from "@/lib/data";
+import { usePlayerBest } from "@/lib/player-best";
+import { useUser } from "@/lib/user";
 
 const TOP_CLASSES = [" top1", " top2", " top3"];
 
@@ -52,9 +54,11 @@ function PodiumSlot({
 
 export function HallOfFame({ games, boards }: HallOfFameProps) {
   const router = useRouter();
+  const user = useUser();
   const [game, setGame] = useState(games[0]);
   const rows = boards?.[game.id] ?? [];
   const [first, second, third] = rows;
+  const best = usePlayerBest(game.id, user?.name ?? null);
 
   return (
     <div className="av-hall fade-in">
@@ -123,6 +127,50 @@ export function HallOfFame({ games, boards }: HallOfFameProps) {
                 <div className="dt">{r.date}</div>
               </div>
             ))}
+            {user && best !== undefined && (
+              <>
+                <div className="tr you-label">
+                  ▸ TU MEJOR MARCA EN {game.title}
+                </div>
+                <div
+                  className="tr you"
+                  style={{ animationDelay: `${rows.length * 50 + 50}ms` }}
+                >
+                  <div className="rk" style={{ color: "var(--yellow)" }}>
+                    {best ? "#" + String(best.rank).padStart(2, "0") : "—"}
+                  </div>
+                  <div className="pl" style={{ color: "var(--yellow)" }}>
+                    {user.name}
+                  </div>
+                  {best ? (
+                    <>
+                      <div
+                        className="sc"
+                        style={{
+                          color: "var(--yellow)",
+                          textShadow: "0 0 6px rgba(245,255,0,0.5)",
+                        }}
+                      >
+                        {best.score.toLocaleString("es-ES")}
+                      </div>
+                      <div className="dt">{best.date}</div>
+                    </>
+                  ) : (
+                    <div
+                      className="pixel"
+                      style={{
+                        gridColumn: "3 / 5",
+                        fontSize: 9,
+                        color: "var(--ink-dim)",
+                        letterSpacing: "0.14em",
+                      }}
+                    >
+                      SIN MARCA TODAVÍA
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </>
       )}

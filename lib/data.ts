@@ -1,3 +1,5 @@
+import type { Tables } from "@/lib/supabase/database.types";
+
 export type Category = "ARCADE" | "PUZZLE" | "SHOOTER" | "VERSUS";
 export type CategoryFilter = "TODOS" | Category;
 
@@ -18,8 +20,25 @@ export type ScoreRow = {
   rank: number;
   name: string;
   score: number;
-  date: string; // "DD/MM/2026"
+  date: string; // "DD/MM/AAAA", de achieved_at
 };
+
+const DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+// Fila de la vista leaderboard → ScoreRow. La usan el servidor (lib/scores.ts)
+// y el navegador (lib/player-best.ts).
+export function toScoreRow(row: Tables<"leaderboard">): ScoreRow {
+  return {
+    rank: row.rank ?? 0,
+    name: row.player ?? "",
+    score: row.score ?? 0,
+    date: row.achieved_at ? DATE_FORMAT.format(new Date(row.achieved_at)) : "",
+  };
+}
 
 // Seed de la tabla games y respaldo cuando Supabase no está disponible.
 // Cualquier cambio aquí debe ir también a la tabla games, y al revés.
