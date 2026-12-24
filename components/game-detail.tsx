@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
-import { seededScores, type Game } from "@/lib/data";
+import type { Game, ScoreRow } from "@/lib/data";
 
 const TOP_CLASSES = [" top1", " top2", " top3"];
 
-export function GameDetail({ game }: { game: Game }) {
+type GameDetailProps = {
+  game: Game;
+  scores: ScoreRow[] | null; // null = sin conexión
+};
+
+export function GameDetail({ game, scores }: GameDetailProps) {
   const router = useRouter();
-  const scores = useMemo(
-    () => seededScores(game.id.length * 17 + 3, 10),
-    [game.id],
-  );
 
   return (
     <div className="av-detail fade-in">
@@ -78,7 +78,25 @@ export function GameDetail({ game }: { game: Game }) {
       <aside>
         <div className="leaderboard">
           <h3>MEJORES PUNTUACIONES</h3>
-          {scores.map((r, i) => (
+          {scores === null && (
+            <div className="lb-empty">
+              <div className="t">SIN CONEXIÓN</div>
+              <div className="d">
+                No se pudo cargar el ranking. Vuelve a intentarlo más tarde.
+              </div>
+            </div>
+          )}
+          {scores?.length === 0 && (
+            <div className="lb-empty">
+              <div className="t">SIN PUNTUACIONES</div>
+              <div className="d">
+                {game.playable
+                  ? "Juega una partida y guarda la primera marca."
+                  : "Este juego aún no guarda puntuaciones."}
+              </div>
+            </div>
+          )}
+          {scores?.map((r, i) => (
             <div key={r.name} className={"lb-row" + (TOP_CLASSES[i] ?? "")}>
               <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
               <div className="pl">
