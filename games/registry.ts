@@ -1,4 +1,5 @@
 import { createAsteroides } from "./asteroides/engine";
+import { createBloques } from "./bloques/engine";
 import type { CreateGame } from "./types";
 
 export type EngineEntry = {
@@ -19,5 +20,16 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       ["P / ESC", "PAUSA"],
     ],
     side: "lives",
+  },
+  bloques: {
+    create: createBloques,
+    controls: [
+      ["← →", "MOVER"],
+      ["↑ / X", "ROTAR"],
+      ["↓", "BAJAR"],
+      ["ESPACIO", "SOLTAR"],
+      ["P / ESC", "PAUSA"],
+    ],
+    side: "lines",
   },
 };

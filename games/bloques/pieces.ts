@@ -64,7 +64,7 @@ export const PIECES: (number[][] | null)[] = [
   ], // N (tuerca)*/
 ];
 
-// ROWS×COLS; 0 = vacío, 1–8 = color de la pieza fijada.
+// ROWS×COLS; 0 = vacío, 1–7 = color de la pieza fijada.
 export type Board = number[][];
 
 export type Piece = { type: number; shape: number[][]; x: number; y: number };
@@ -74,7 +74,8 @@ export function createBoard(): Board {
 }
 
 export function randomPiece(): Piece {
-  const type = Math.floor(Math.random() * 8) + 1;
+  // Solo los tipos presentes en PIECES (la tuerca está desactivada).
+  const type = Math.floor(Math.random() * (PIECES.length - 1)) + 1;
   const shape = PIECES[type]!.map((row) => [...row]);
   return {
     type,

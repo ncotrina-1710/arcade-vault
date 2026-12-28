@@ -19,7 +19,7 @@ Es el segundo juego real y el primero sin vidas. El registro de motores y el HUD
 - La entrada CAÍDA de `lib/data.ts` y de la tabla `games` pasa a ser BLOQUES: id `bloques`, título, textos, portada y `playable = true`. Se mantienen categoría, color, `best`, `plays` y `sort_order`.
 - Migración que actualiza la fila `caida` de `games`, aplicada con `apply_migration`.
 - Motor portado a TypeScript en `games/bloques/`, sin variables globales ni `document.getElementById`.
-- Las reglas del original sin cambios, incluida la 8.ª pieza «tuerca»: tablero 10×20, rotación con wall kicks, pieza fantasma, bajada rápida, caída instantánea, puntuación, niveles y velocidad.
+- Las reglas del original sin cambios, salvo la 8.ª pieza «tuerca», que se desactiva: tablero 10×20, rotación con wall kicks, pieza fantasma, bajada rápida, caída instantánea, puntuación, niveles y velocidad.
 - Un solo canvas de 800×600: pozo de 300×600 centrado y panel SIGUIENTE a la derecha con la próxima pieza.
 - Colores del original, sin glow.
 - `Space` empieza la partida. Durante la partida, `Space` es caída instantánea y se ignoran sus repeticiones.
@@ -50,8 +50,8 @@ Migración `replace_caida_with_bloques` (en `supabase/migrations/<version>_repla
 update public.games set
   id       = 'bloques',
   title    = 'BLOQUES',
-  short    = 'Encaja ocho piezas y limpia líneas antes de que se llene el pozo.',
-  long     = 'Siete piezas clásicas y una tuerca con hueco caen en un pozo de 10×20. Muévelas, rótalas y suéltalas de golpe para completar líneas. Cada 10 líneas sube el nivel y la caída se acelera. Si una pieza nueva no cabe, se acabó.',
+  short    = 'Encaja siete piezas y limpia líneas antes de que se llene el pozo.',
+  long     = 'Siete piezas clásicas caen en un pozo de 10×20. Muévelas, rótalas y suéltalas de golpe para completar líneas. Cada 10 líneas sube el nivel y la caída se acelera. Si una pieza nueva no cabe, se acabó.',
   cover    = 'cover-bloques',
   playable = true
 where id = 'caida';
@@ -67,8 +67,8 @@ Entrada de `GAMES` en `lib/data.ts` (sustituye a CAÍDA, en la misma posición):
 {
   id: "bloques",
   title: "BLOQUES",
-  short: "Encaja ocho piezas y limpia líneas antes de que se llene el pozo.",
-  long: "Siete piezas clásicas y una tuerca con hueco caen en un pozo de 10×20. Muévelas, rótalas y suéltalas de golpe para completar líneas. Cada 10 líneas sube el nivel y la caída se acelera. Si una pieza nueva no cabe, se acabó.",
+  short: "Encaja siete piezas y limpia líneas antes de que se llene el pozo.",
+  long: "Siete piezas clásicas caen en un pozo de 10×20. Muévelas, rótalas y suéltalas de golpe para completar líneas. Cada 10 líneas sube el nivel y la caída se acelera. Si una pieza nueva no cabe, se acabó.",
   cat: "PUZZLE",
   cover: "cover-bloques",
   color: "magenta",
@@ -137,7 +137,7 @@ Estado interno de `games/bloques/engine.ts`, equivalente a los globales del orig
 ```ts
 type Phase = "ready" | "playing" | "paused" | "gameover";
 type Piece = { type: number; shape: number[][]; x: number; y: number };
-// board (ROWS×COLS, 0 = vacío, 1–8 = color), current, next, score, lines, level,
+// board (ROWS×COLS, 0 = vacío, 1–7 = color), current, next, score, lines, level,
 // dropAccum, dropInterval: cerrados dentro de createBloques.
 ```
 
@@ -149,7 +149,7 @@ export const COLS = 10,
   BLOCK = 30;
 export const LINE_SCORES = [0, 100, 300, 500, 800];
 export const COLORS: (string | null)[]; // null + 8 colores del original
-export const PIECES: (number[][] | null)[]; // null + I, O, T, S, Z, J, L, N (tuerca)
+export const PIECES: (number[][] | null)[]; // null + I, O, T, S, Z, J, L (la tuerca N queda comentada)
 // randomPiece, collide(board, shape, ox, oy), rotateCW(shape), createBoard
 ```
 
@@ -171,7 +171,7 @@ Paleta del canvas (valores del original, sin glow):
 | Rejilla                         | `#22222e`, línea de 0,5 px                                                                             |
 | Borde del pozo y caja SIGUIENTE | `#2a2a3a`                                                                                              |
 | Etiqueta SIGUIENTE              | `#555570`, monoespaciada                                                                               |
-| Piezas 1–8                      | I `#4dd0e1`, O `#ffd54f`, T `#ba68c8`, S `#81c784`, Z `#e57373`, J `#90caf9`, L `#ffb74d`, N `#9e9e9e` |
+| Piezas 1–7                      | I `#4dd0e1`, O `#ffd54f`, T `#ba68c8`, S `#81c784`, Z `#e57373`, J `#90caf9`, L `#ffb74d`                 |
 | Brillo de casilla               | franja superior de 4 px `rgba(255,255,255,0.12)`                                                       |
 | Pieza fantasma                  | color de la pieza con `globalAlpha = 0.2`                                                              |
 
@@ -242,7 +242,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 - [ ] Mantener `Space` pulsado suelta una sola pieza.
 - [ ] Rotar pegado a una pared desplaza la pieza hasta 2 columnas si hace falta para que gire.
 - [ ] La pieza fantasma se ve con transparencia en la fila donde aterrizará.
-- [ ] Aparecen las 8 piezas, incluida la tuerca de 3×3 con hueco central.
+- [ ] Aparecen las 7 piezas clásicas y nunca la tuerca.
 - [ ] Limpiar 1, 2, 3 y 4 líneas a la vez en nivel 1 suma 100, 300, 500 y 800 puntos.
 - [ ] La caída instantánea suma 2 puntos por fila recorrida y la bajada rápida 1 por fila.
 - [ ] Al llegar a 10 líneas el nivel del HUD pasa a 02 y las piezas caen más rápido.
@@ -271,12 +271,13 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 - **No:** añadir un 9.º juego. Habría dos juegos de piezas en el catálogo.
 - **Sí:** id `bloques` y título BLOQUES. Lo eligió el usuario.
 - **No:** usar el nombre del juego original. Es una marca registrada.
-- **Sí:** textos `short` y `long` nuevos, que describen las 8 piezas y la ausencia de vidas. Lo eligió el usuario.
+- **Sí:** textos `short` y `long` nuevos, que describen las 7 piezas y la ausencia de vidas. Lo eligió el usuario.
 - **Sí:** mantener categoría, color, `best`, `plays` y `sort_order` de CAÍDA. Solo cambia la identidad del juego.
 - **Sí:** portada nueva `cover-bloques` y borrar `cover-tetro`. No queda CSS sin usar. Lo eligió el usuario.
 - **Sí:** actualizar la fila `caida` en lugar de borrarla e insertar. Conserva `sort_order` y es una sola sentencia; no hay `scores` de `caida` (comprobado el 2026-12-28 y de nuevo en el paso 5).
 - **No:** redirigir `/juegos/caida`. La app no está publicada. Lo eligió el usuario.
-- **Sí:** reglas del original sin cambios, incluida la tuerca. Lo eligió el usuario.
+- **Sí:** reglas del original sin cambios, salvo la tuerca, que se desactiva (queda comentada en `PIECES` y `randomPiece` elige entre las piezas presentes). Lo eligió el usuario durante la implementación.
+- **No:** incluir la tuerca. El usuario la descartó en el paso 4.
 - **Sí:** un solo canvas 4:3 de 800×600 con el pozo centrado y SIGUIENTE dibujado en el canvas. No hace falta tamaño de canvas configurable. Lo eligió el usuario.
 - **No:** canvas de 300×600 con letterbox. Obligaría a generalizar el tamaño y a sacar SIGUIENTE del canvas.
 - **Sí:** LÍNEAS ocupa en el HUD el lugar de VIDAS. Lo eligió el usuario.
