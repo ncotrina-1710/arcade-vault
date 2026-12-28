@@ -11,14 +11,6 @@ import { saveScore } from "@/app/juegos/[id]/jugar/actions";
 // En la simulación las vidas nunca bajan de 3.
 const START: GameStats = { score: 0, lives: 3, level: 1 };
 
-// Leyenda del overlay de inicio de los juegos con motor.
-const CONTROLS = [
-  ["← →", "ROTAR"],
-  ["↑", "PROPULSAR"],
-  ["ESPACIO", "DISPARAR"],
-  ["P / ESC", "PAUSA"],
-] as const;
-
 type GamePlayerProps = {
   game: Game;
   canSave: boolean; // juego con motor real y Supabase configurado
@@ -27,10 +19,13 @@ type GamePlayerProps = {
 export function GamePlayer({ game, canSave }: GamePlayerProps) {
   const router = useRouter();
   const user = useUser();
-  const createGame = ENGINES[game.id];
+  const entry = ENGINES[game.id];
+  const createGame = entry?.create;
+  // Sin motor (simulación) se muestran las vidas, como hasta ahora.
+  const side = entry?.side ?? "lives";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameInstance | null>(null);
-  const [{ score, lives, level }, setStats] = useState(START);
+  const [{ score, lives = 0, lines = 0, level }, setStats] = useState(START);
   // Solo con motor: la partida espera a que se pulse Space.
   const [ready, setReady] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -165,12 +160,19 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
             <div className="l">Puntuación</div>
             <div className="v">{score.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">
-              {lives > 0 ? "♥ ".repeat(lives).trim() : "—"}
+          {side === "lives" ? (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v">
+                {lives > 0 ? "♥ ".repeat(lives).trim() : "—"}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="hud-stat lives">
+              <div className="l">Líneas</div>
+              <div className="v">{lines}</div>
+            </div>
+          )}
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(level).padStart(2, "0")}</div>
@@ -226,7 +228,7 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
               <div className="player-ship"></div>
             </div>
           )}
-          {createGame && ready && !paused && !over && (
+          {entry && ready && !paused && !over && (
             <div
               className="crt-content"
               style={{ background: "rgba(0,0,0,0.6)", zIndex: 5, padding: 16 }}
@@ -255,7 +257,7 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
                     columnGap: "1.6em",
                   }}
                 >
-                  {CONTROLS.map(([keys, action]) => (
+                  {entry.controls.map(([keys, action]) => (
                     <span key={action} style={{ whiteSpace: "nowrap" }}>
                       <span style={{ color: "var(--cyan)" }}>{keys}</span>{" "}
                       {action}

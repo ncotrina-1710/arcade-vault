@@ -1,11 +1,16 @@
 // Contrato común de los motores de juego: cada juego real exporta un
 // `CreateGame` que dibuja en un canvas y avisa a React mediante callbacks.
 
-export type GameStats = { score: number; lives: number; level: number };
+export type GameStats = {
+  score: number;
+  level: number;
+  lives?: number; // juegos con vidas (ASTEROIDES)
+  lines?: number; // juegos de líneas (BLOQUES)
+};
 
 export type GameCallbacks = {
-  onStats: (stats: GameStats) => void; // al cambiar puntuación, vidas o nivel
-  onGameOver: (finalScore: number) => void; // al perder la última vida
+  onStats: (stats: GameStats) => void; // al cambiar alguno de los marcadores
+  onGameOver: (finalScore: number) => void; // al terminar la partida
 };
 
 export type GameInstance = {

@@ -1,8 +1,23 @@
 import { createAsteroides } from "./asteroides/engine";
 import type { CreateGame } from "./types";
 
+export type EngineEntry = {
+  create: CreateGame;
+  controls: readonly (readonly [keys: string, action: string])[]; // leyenda del overlay de inicio
+  side: "lives" | "lines"; // marcador del HUD junto a la puntuación
+};
+
 // Registro id del catálogo → motor real. Los juegos que no están aquí siguen
 // usando la simulación de GamePlayer.
-export const ENGINES: Partial<Record<string, CreateGame>> = {
-  asteroides: createAsteroides,
+export const ENGINES: Partial<Record<string, EngineEntry>> = {
+  asteroides: {
+    create: createAsteroides,
+    controls: [
+      ["← →", "ROTAR"],
+      ["↑", "PROPULSAR"],
+      ["ESPACIO", "DISPARAR"],
+      ["P / ESC", "PAUSA"],
+    ],
+    side: "lives",
+  },
 };
