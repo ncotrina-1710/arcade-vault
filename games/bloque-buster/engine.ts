@@ -1,0 +1,360 @@
+// Motor del juego de paleta y bloques original portado a TypeScript como
+// BLOQUE BUSTER. Todo el estado que en game.js eran globales vive cerrado
+// dentro de `createBloqueBuster`: cada instancia es independiente y
+// `destroy()` la deja sin rastro. La pausa (P / Escape) la gestiona
+// GamePlayer, no el motor.
+
+import type { CreateGame, GameStats } from "../types";
+import {
+  type BlockColor,
+  BALL_SIZE,
+  BASE_BALL_VX,
+  BASE_BALL_VY,
+  BLOCK_H,
+  BLOCK_W,
+  BLOCKS_ORIGIN_X,
+  BLOCKS_ORIGIN_Y,
+  EXPLOSION_DURATION,
+  HEIGHT,
+  MAX_BOUNCE_ANGLE,
+  PADDLE_H,
+  PADDLE_SPEED,
+  PADDLE_W,
+  PADDLE_Y,
+  POINTS_PER_BLOCK,
+  START_LIVES,
+  WIDTH,
+  levelPattern,
+  levelSpeed,
+} from "./levels";
+import { NEON } from "./skins";
+
+type Phase = "ready" | "playing" | "paused" | "gameover";
+type Rect = { x: number; y: number; w: number; h: number };
+type Block = Rect & { color: BlockColor; alive: boolean };
+type Explosion = Rect & { color: BlockColor; elapsed: number }; // elapsed en s
+
+// Teclas a las que se les anula el comportamiento por defecto (scroll de la
+// página o activar el botón con foco).
+const PREVENT_KEYS = new Set(["ArrowLeft", "ArrowRight", "Space"]);
+
+// Máximo desplazamiento de la pelota por subpaso, para que no atraviese
+// bloques (24 px de alto) ni la paleta a velocidad alta.
+const MAX_STEP = 8;
+
+const BASE_SPEED = Math.hypot(BASE_BALL_VX, BASE_BALL_VY);
+
+function clamp(v: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function overlaps(a: Rect, b: Rect) {
+  return (
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+  );
+}
+
+export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
+  const maybeCtx = canvas.getContext("2d");
+  if (!maybeCtx) throw new Error("BLOQUE BUSTER: canvas 2D no disponible");
+  const ctx: CanvasRenderingContext2D = maybeCtx;
+
+  // ── Estado ──────────────────────────────────────────────────────────────────
+  const paddle: Rect = { x: 0, y: PADDLE_Y, w: PADDLE_W, h: PADDLE_H };
+  const ball = { x: 0, y: 0, w: BALL_SIZE, h: BALL_SIZE, vx: 0, vy: 0 };
+  const keys = { left: false, right: false };
+  let stuck = true; // pelota sobre la paleta esperando el saque
+  let blocks: Block[] = [];
+  let explosions: Explosion[] = [];
+  let score = 0;
+  let lives = START_LIVES;
+  let level = 1;
+  let phase: Phase = "ready";
+
+  let rafId: number | null = null;
+  let lastTime: number | null = null;
+  let lastStats: GameStats | null = null;
+
+  // ── Estadísticas hacia React (solo cuando cambian) ──────────────────────────
+  function emitStats() {
+    if (
+      lastStats &&
+      lastStats.score === score &&
+      lastStats.lives === lives &&
+      lastStats.level === level
+    )
+      return;
+    lastStats = { score, lives, level };
+    callbacks.onStats(lastStats);
+  }
+
+  // ── Lógica ──────────────────────────────────────────────────────────────────
+  function placeBallOnPaddle() {
+    ball.x = paddle.x + (paddle.w - ball.w) / 2;
+    ball.y = paddle.y - ball.h;
+  }
+
+  function resetServe() {
+    stuck = true;
+    ball.vx = 0;
+    ball.vy = 0;
+    placeBallOnPaddle();
+  }
+
+  function serve() {
+    if (!stuck) return;
+    const s = levelSpeed(level);
+    stuck = false;
+    ball.vx = BASE_BALL_VX * s;
+    ball.vy = BASE_BALL_VY * s;
+  }
+
+  function loadLevel(n: number) {
+    level = n;
+    blocks = levelPattern(n).map((b) => ({
+      x: BLOCKS_ORIGIN_X + b.col * BLOCK_W,
+      y: BLOCKS_ORIGIN_Y + b.row * BLOCK_H,
+      w: BLOCK_W,
+      h: BLOCK_H,
+      color: b.color,
+      alive: true,
+    }));
+    explosions = [];
+    resetServe();
+  }
+
+  function initGame() {
+    score = 0;
+    lives = START_LIVES;
+    keys.left = false;
+    keys.right = false;
+    paddle.x = (WIDTH - paddle.w) / 2;
+    loadLevel(1);
+  }
+
+  function endGame() {
+    phase = "gameover";
+    emitStats();
+    callbacks.onGameOver(score);
+  }
+
+  function movePaddleTo(x: number) {
+    paddle.x = clamp(x, 0, WIDTH - paddle.w);
+  }
+
+  // Rebote en la paleta: la inclinación depende de dónde golpea (hasta 60° en
+  // los extremos) y el módulo de la velocidad es el del nivel.
+  function bounceOffPaddle() {
+    const offset = clamp(
+      (ball.x + ball.w / 2 - (paddle.x + paddle.w / 2)) / (paddle.w / 2),
+      -1,
+      1,
+    );
+    const angle = offset * MAX_BOUNCE_ANGLE;
+    const speed = BASE_SPEED * levelSpeed(level);
+    ball.y = paddle.y - ball.h;
+    ball.vx = speed * Math.sin(angle);
+    ball.vy = -speed * Math.cos(angle);
+  }
+
+  // Un subpaso de la pelota. Devuelve false si la pelota se perdió o se limpió
+  // el nivel (el resto del frame ya no aplica).
+  function stepBall(h: number): boolean {
+    ball.x += ball.vx * h;
+    ball.y += ball.vy * h;
+
+    // Paredes y techo
+    if (ball.x <= 0) {
+      ball.x = 0;
+      ball.vx = Math.abs(ball.vx);
+    }
+    if (ball.x + ball.w >= WIDTH) {
+      ball.x = WIDTH - ball.w;
+      ball.vx = -Math.abs(ball.vx);
+    }
+    if (ball.y <= 0) {
+      ball.y = 0;
+      ball.vy = Math.abs(ball.vy);
+    }
+
+    // Paleta (misma ventana de contacto que el original)
+    if (
+      ball.vy > 0 &&
+      ball.x + ball.w > paddle.x &&
+      ball.x < paddle.x + paddle.w &&
+      ball.y + ball.h >= paddle.y &&
+      ball.y + ball.h <= paddle.y + paddle.h + 8
+    ) {
+      bounceOffPaddle();
+    }
+
+    // Bloques: como mucho uno por subpaso; siempre se invierte vy
+    for (const block of blocks) {
+      if (!block.alive || !overlaps(ball, block)) continue;
+      block.alive = false;
+      explosions.push({
+        x: block.x,
+        y: block.y,
+        w: block.w,
+        h: block.h,
+        color: block.color,
+        elapsed: 0,
+      });
+      score += POINTS_PER_BLOCK;
+      ball.vy = -ball.vy;
+      if (blocks.every((b) => !b.alive)) {
+        loadLevel(level + 1);
+        return false;
+      }
+      break;
+    }
+
+    // Pelota perdida
+    if (ball.y > HEIGHT) {
+      lives--;
+      if (lives <= 0) {
+        lives = 0;
+        endGame();
+      } else {
+        resetServe();
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function update(dt: number) {
+    if (phase !== "playing") return;
+
+    // Paleta con teclado
+    if (keys.left) movePaddleTo(paddle.x - PADDLE_SPEED * dt);
+    if (keys.right) movePaddleTo(paddle.x + PADDLE_SPEED * dt);
+
+    // Pelota
+    if (stuck) {
+      placeBallOnPaddle();
+    } else {
+      const dist = Math.hypot(ball.vx, ball.vy) * dt;
+      const steps = Math.max(1, Math.ceil(dist / MAX_STEP));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) if (!stepBall(h)) break;
+    }
+
+    // Explosiones
+    for (const exp of explosions) exp.elapsed += dt;
+    explosions = explosions.filter((exp) => exp.elapsed < EXPLOSION_DURATION);
+  }
+
+  // ── Input ───────────────────────────────────────────────────────────────────
+  function isTyping(e: Event) {
+    const t = e.target;
+    return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (phase !== "playing" || isTyping(e)) return;
+    if (PREVENT_KEYS.has(e.code)) e.preventDefault();
+    if (e.code === "ArrowLeft") keys.left = true;
+    else if (e.code === "ArrowRight") keys.right = true;
+    else if (e.code === "Space" && !e.repeat) serve();
+  }
+
+  // Siempre limpia, para que una flecha soltada en pausa no se quede pegada.
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.code === "ArrowLeft") keys.left = false;
+    else if (e.code === "ArrowRight") keys.right = false;
+  }
+
+  // Coordenada X del cliente → X lógica del canvas (800 px), con el escalado CSS.
+  function logicalX(e: MouseEvent) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    return (e.clientX - rect.left) * (canvas.width / rect.width);
+  }
+
+  function onMouseMove(e: MouseEvent) {
+    if (phase !== "playing") return;
+    const x = logicalX(e);
+    if (x !== null) movePaddleTo(x - paddle.w / 2);
+  }
+
+  function onMouseDown(e: MouseEvent) {
+    if (phase !== "playing" || e.button !== 0) return;
+    serve();
+  }
+
+  // ── Dibujo (provisional: el paso 4 añade los estilos NEÓN y RETRO) ──────────
+  function draw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const b of blocks) {
+      if (!b.alive) continue;
+      ctx.fillStyle = NEON.blocks[b.color];
+      ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+    }
+    for (const exp of explosions) {
+      ctx.globalAlpha = 1 - exp.elapsed / EXPLOSION_DURATION;
+      ctx.fillStyle = NEON.blocks[exp.color];
+      ctx.fillRect(exp.x, exp.y, exp.w, exp.h);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = NEON.paddle;
+    ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.fillStyle = NEON.ball;
+    ctx.fillRect(ball.x, ball.y, ball.w, ball.h);
+  }
+
+  // ── Bucle ───────────────────────────────────────────────────────────────────
+  function loop(ts: number) {
+    const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, 0.05);
+    lastTime = ts;
+    update(dt);
+    emitStats();
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ── Arranque ────────────────────────────────────────────────────────────────
+  // El listener de teclado se registra antes que el de GamePlayer: el Space que
+  // empieza la partida llega aquí en fase "ready" y no saca la pelota.
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("mousemove", onMouseMove);
+  canvas.addEventListener("mousedown", onMouseDown);
+  initGame();
+  emitStats();
+  rafId = requestAnimationFrame(loop);
+
+  return {
+    start() {
+      if (phase !== "ready") return;
+      lastTime = null;
+      phase = "playing";
+    },
+    pause() {
+      if (phase !== "playing") return;
+      keys.left = false;
+      keys.right = false;
+      phase = "paused";
+    },
+    resume() {
+      if (phase !== "paused") return;
+      lastTime = null; // evita un dt enorme al volver
+      phase = "playing";
+    },
+    restart() {
+      initGame();
+      lastTime = null;
+      phase = "ready";
+      emitStats();
+    },
+    destroy() {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("mousemove", onMouseMove);
+      canvas.removeEventListener("mousedown", onMouseDown);
+    },
+  };
+};
