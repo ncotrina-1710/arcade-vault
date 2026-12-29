@@ -1,6 +1,6 @@
 # SPEC 09 — Juego real SERPENTINA
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-28
 > **Objetivo:** Crear en TypeScript un motor original del género serpiente que activa la entrada SERPENTINA del catálogo, la hace jugable en `/juegos/serpentina/jugar` y guarda sus puntuaciones en el leaderboard.
