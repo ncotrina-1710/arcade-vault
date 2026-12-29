@@ -1,6 +1,6 @@
 # SPEC 08 — Juego real BLOQUE BUSTER
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-28
 > **Objetivo:** Portar a TypeScript el juego de paleta y bloques de `references/started-games/04-arkanoid/` como motor real de BLOQUE BUSTER, que pasa a ser jugable en `/juegos/bloque-buster/jugar` y guarda puntuaciones en el leaderboard.
