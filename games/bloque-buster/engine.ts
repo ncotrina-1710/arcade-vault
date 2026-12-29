@@ -44,6 +44,9 @@ const MAX_STEP = 8;
 
 const BASE_SPEED = Math.hypot(BASE_BALL_VX, BASE_BALL_VY);
 
+const BOUNCE_SRC = "/games/bloque-buster/sounds/ball-bounce.mp3";
+const BREAK_SRC = "/games/bloque-buster/sounds/break-sound.mp3";
+
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
@@ -74,6 +77,28 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let lastStats: GameStats | null = null;
+
+  // ── Sonido ──────────────────────────────────────────────────────────────────
+  // Cada efecto reproduce un clon, como el original, para que puedan solaparse.
+  // Los clones activos se guardan para cortarlos al pausar, terminar o salir.
+  const bounceSound = new Audio(BOUNCE_SRC);
+  const breakSound = new Audio(BREAK_SRC);
+  const activeSounds = new Set<HTMLAudioElement>();
+
+  function play(sound: HTMLAudioElement) {
+    const clone = sound.cloneNode() as HTMLAudioElement;
+    activeSounds.add(clone);
+    clone.addEventListener("ended", () => activeSounds.delete(clone), {
+      once: true,
+    });
+    // Autoplay bloqueado o archivo ausente: el juego sigue sin sonido.
+    clone.play().catch(() => activeSounds.delete(clone));
+  }
+
+  function stopSounds() {
+    for (const s of activeSounds) s.pause();
+    activeSounds.clear();
+  }
 
   // ── Estadísticas hacia React (solo cuando cambian) ──────────────────────────
   function emitStats() {
@@ -134,6 +159,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
 
   function endGame() {
     phase = "gameover";
+    stopSounds();
     emitStats();
     callbacks.onGameOver(score);
   }
@@ -167,14 +193,17 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
     if (ball.x <= 0) {
       ball.x = 0;
       ball.vx = Math.abs(ball.vx);
+      play(bounceSound);
     }
     if (ball.x + ball.w >= WIDTH) {
       ball.x = WIDTH - ball.w;
       ball.vx = -Math.abs(ball.vx);
+      play(bounceSound);
     }
     if (ball.y <= 0) {
       ball.y = 0;
       ball.vy = Math.abs(ball.vy);
+      play(bounceSound);
     }
 
     // Paleta (misma ventana de contacto que el original)
@@ -186,6 +215,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
       ball.y + ball.h <= paddle.y + paddle.h + 8
     ) {
       bounceOffPaddle();
+      play(bounceSound);
     }
 
     // Bloques: como mucho uno por subpaso; siempre se invierte vy
@@ -202,6 +232,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
       });
       score += POINTS_PER_BLOCK;
       ball.vy = -ball.vy;
+      play(breakSound);
       if (blocks.every((b) => !b.alive)) {
         loadLevel(level + 1);
         return false;
@@ -335,6 +366,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
       if (phase !== "playing") return;
       keys.left = false;
       keys.right = false;
+      stopSounds();
       phase = "paused";
     },
     resume() {
@@ -343,6 +375,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
       phase = "playing";
     },
     restart() {
+      stopSounds();
       initGame();
       lastTime = null;
       phase = "ready";
@@ -351,6 +384,7 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
     destroy() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
+      stopSounds();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("mousemove", onMouseMove);
