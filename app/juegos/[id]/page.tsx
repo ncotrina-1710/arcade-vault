@@ -3,7 +3,7 @@ import { GameDetail } from "@/components/game-detail";
 import { getGame, getGames } from "@/lib/games";
 import { getLeaderboard } from "@/lib/scores";
 
-// Los 8 juegos se prerenderizan y no hay estado de carga que mostrar: se omite
+// Todos los juegos se prerenderizan y no hay estado de carga que mostrar: se omite
 // la validación de navegación instantánea, que pediría un <Suspense>.
 export const instant = false;
 

@@ -1,6 +1,6 @@
 # SPEC 03 — Acerca de y formulario de contacto
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-22
 > **Objetivo:** Portar a `/acerca`, como copia exacta, la pantalla Acerca de de `references/templates/home-about/` y hacer que su formulario de contacto envíe un correo real al equipo con Resend.
@@ -46,19 +46,19 @@ export type ContactState =
 
 Campos del formulario (`FormData`), con los mismos nombres que el estado del template:
 
-| Campo   | Obligatorio | Máximo | Regla extra                     |
-| ------- | ----------- | ------ | ------------------------------- |
-| `name`  | Sí          | 80     | Se recorta con `trim()`         |
-| `email` | Sí          | 254    | Formato `algo@algo.algo`        |
-| `msg`   | Sí          | 2000   | Se recorta con `trim()`         |
+| Campo   | Obligatorio | Máximo | Regla extra              |
+| ------- | ----------- | ------ | ------------------------ |
+| `name`  | Sí          | 80     | Se recorta con `trim()`  |
+| `email` | Sí          | 254    | Formato `algo@algo.algo` |
+| `msg`   | Sí          | 2000   | Se recorta con `trim()`  |
 
 Variables de entorno (en `.env.local`, ignorado por git):
 
-| Variable             | Obligatoria | Valor por defecto                         |
-| -------------------- | ----------- | ----------------------------------------- |
-| `RESEND_API_KEY`     | Sí          | —                                         |
-| `CONTACT_TO_EMAIL`   | Sí          | —                                         |
-| `CONTACT_FROM_EMAIL` | No          | `Arcade Vault <onboarding@resend.dev>`    |
+| Variable             | Obligatoria | Valor por defecto                      |
+| -------------------- | ----------- | -------------------------------------- |
+| `RESEND_API_KEY`     | Sí          | —                                      |
+| `CONTACT_TO_EMAIL`   | Sí          | —                                      |
+| `CONTACT_FROM_EMAIL` | No          | `Arcade Vault <onboarding@resend.dev>` |
 
 Correo enviado al equipo:
 
@@ -70,21 +70,21 @@ Correo enviado al equipo:
 
 Mensajes de error que ve el jugador:
 
-| Caso                                        | Texto                                            |
-| ------------------------------------------- | ------------------------------------------------ |
-| Falla la validación del servidor            | `[ERR] Revisa los campos e inténtalo de nuevo.`  |
-| Faltan variables de entorno o falla Resend  | `[ERR] No se pudo enviar el mensaje. Inténtalo más tarde.` |
+| Caso                                       | Texto                                                      |
+| ------------------------------------------ | ---------------------------------------------------------- |
+| Falla la validación del servidor           | `[ERR] Revisa los campos e inténtalo de nuevo.`            |
+| Faltan variables de entorno o falla Resend | `[ERR] No se pudo enviar el mensaje. Inténtalo más tarde.` |
 
 El detalle técnico del fallo se registra con `console.error` en el servidor. Nunca se envía al cliente.
 
 ## Correspondencia de archivos
 
-| Template                               | Destino                                              |
-| -------------------------------------- | ---------------------------------------------------- |
-| `home-about/about.jsx`                 | `app/acerca/page.tsx`, `components/about.tsx`        |
-| — (envío simulado en `onSubmit`)       | `app/acerca/actions.ts`                              |
-| `home-about/styles.css` (ABOUT PAGE)   | `app/globals.css`                                    |
-| —                                      | `.env.template`                                      |
+| Template                             | Destino                                       |
+| ------------------------------------ | --------------------------------------------- |
+| `home-about/about.jsx`               | `app/acerca/page.tsx`, `components/about.tsx` |
+| — (envío simulado en `onSubmit`)     | `app/acerca/actions.ts`                       |
+| `home-about/styles.css` (ABOUT PAGE) | `app/globals.css`                             |
+| —                                    | `.env.template`                               |
 
 - `app/acerca/page.tsx` es una página de servidor que renderiza `<About />`.
 - `components/about.tsx` es `"use client"` e incluye `HighlightIcon` y el hook de aparición. No los exporta.
@@ -156,14 +156,14 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de escribir interfaz 
 
 ## Riesgos
 
-| Riesgo | Mitigación |
-| ------ | ---------- |
-| Con `onboarding@resend.dev`, Resend solo entrega a la dirección de la cuenta. Si `CONTACT_TO_EMAIL` es otra, el envío falla. | Documentarlo en `.env.template`. El fallo se ve como error controlado y queda en `console.error`. |
-| `@keyframes shake` y `pxblink` son nuevos y podrían chocar con nombres futuros. | Hoy no existen en `globals.css` (comprobado con grep). |
-| Las clases `.field` y `.btn.ghost` ya existen por la pantalla de acceso; el bloque nuevo podría alterarlas. | El bloque solo añade reglas bajo `.contact-form`. El criterio exige que SPEC 01 no cambie. |
-| La API key podría acabar en el bundle del cliente si se importa mal. | Solo `app/acerca/actions.ts` lee `process.env.RESEND_API_KEY`, y empieza con `"use server"`. Sin prefijo `NEXT_PUBLIC_`. |
-| El formulario es público y sin protección anti-spam. | Se acepta por ahora. Honeypot y rate limit quedan para otra spec. |
-| Con `useActionState`, un error no debe borrar lo escrito. | Los inputs siguen controlados con el estado `form` del template y solo se vacían con ENVIAR OTRO MENSAJE. |
+| Riesgo                                                                                                                       | Mitigación                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Con `onboarding@resend.dev`, Resend solo entrega a la dirección de la cuenta. Si `CONTACT_TO_EMAIL` es otra, el envío falla. | Documentarlo en `.env.template`. El fallo se ve como error controlado y queda en `console.error`.                        |
+| `@keyframes shake` y `pxblink` son nuevos y podrían chocar con nombres futuros.                                              | Hoy no existen en `globals.css` (comprobado con grep).                                                                   |
+| Las clases `.field` y `.btn.ghost` ya existen por la pantalla de acceso; el bloque nuevo podría alterarlas.                  | El bloque solo añade reglas bajo `.contact-form`. El criterio exige que SPEC 01 no cambie.                               |
+| La API key podría acabar en el bundle del cliente si se importa mal.                                                         | Solo `app/acerca/actions.ts` lee `process.env.RESEND_API_KEY`, y empieza con `"use server"`. Sin prefijo `NEXT_PUBLIC_`. |
+| El formulario es público y sin protección anti-spam.                                                                         | Se acepta por ahora. Honeypot y rate limit quedan para otra spec.                                                        |
+| Con `useActionState`, un error no debe borrar lo escrito.                                                                    | Los inputs siguen controlados con el estado `form` del template y solo se vacían con ENVIAR OTRO MENSAJE.                |
 
 ## Lo que **no** está en esta spec
 
