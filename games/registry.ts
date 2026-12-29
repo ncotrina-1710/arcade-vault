@@ -1,4 +1,5 @@
 import { createAsteroides } from "./asteroides/engine";
+import { createBloqueBuster } from "./bloque-buster/engine";
 import { createBloques } from "./bloques/engine";
 import type { CreateGame } from "./types";
 
@@ -37,6 +38,19 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       ["neon", "NEÓN"],
       ["pastel", "PASTEL"],
       ["pixel", "PIXEL ART"],
+    ],
+  },
+  "bloque-buster": {
+    create: createBloqueBuster,
+    controls: [
+      ["RATÓN / ← →", "MOVER"],
+      ["ESPACIO / CLIC", "SACAR"],
+      ["P / ESC", "PAUSA"],
+    ],
+    side: "lives",
+    skins: [
+      ["neon", "NEÓN"],
+      ["retro", "RETRO"],
     ],
   },
 };

@@ -5,6 +5,10 @@ import type { BlockColor } from "./levels";
 export type SkinId = "neon" | "retro";
 export type Rect = { sx: number; sy: number; sw: number; sh: number };
 
+export function isSkinId(id: string): id is SkinId {
+  return id === "neon" || id === "retro";
+}
+
 export const SPRITESHEET_SRC = "/games/bloque-buster/spritesheet.png";
 
 export const SPRITES: {

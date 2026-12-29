@@ -241,7 +241,7 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
           {skin && (
             <button
               className="btn"
-              aria-label={`Cambiar estilo de las piezas (actual: ${skin[1]})`}
+              aria-label={`Cambiar estilo visual (actual: ${skin[1]})`}
               onClick={(e) => {
                 e.currentTarget.blur();
                 cycleSkin();

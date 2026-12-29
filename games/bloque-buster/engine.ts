@@ -27,7 +27,15 @@ import {
   levelPattern,
   levelSpeed,
 } from "./levels";
-import { NEON } from "./skins";
+import {
+  type Rect as SpriteRect,
+  type SkinId,
+  EXPLOSION_FRAMES,
+  NEON,
+  SPRITES,
+  SPRITESHEET_SRC,
+  isSkinId,
+} from "./skins";
 
 type Phase = "ready" | "playing" | "paused" | "gameover";
 type Rect = { x: number; y: number; w: number; h: number };
@@ -43,6 +51,13 @@ const PREVENT_KEYS = new Set(["ArrowLeft", "ArrowRight", "Space"]);
 const MAX_STEP = 8;
 
 const BASE_SPEED = Math.hypot(BASE_BALL_VX, BASE_BALL_VY);
+
+// NEÓN: glow de cada elemento, separación de las casillas y franja de brillo.
+const GLOW_BLUR = 12;
+const BLOCK_GAP = 2;
+const SHINE = "rgba(255,255,255,0.25)";
+const SHINE_H = 3;
+const EXPLOSION_GROW = 0.3; // la explosión crece hasta un 30 %
 
 const BOUNCE_SRC = "/games/bloque-buster/sounds/ball-bounce.mp3";
 const BREAK_SRC = "/games/bloque-buster/sounds/break-sound.mp3";
@@ -73,6 +88,15 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
   let lives = START_LIVES;
   let level = 1;
   let phase: Phase = "ready";
+  let skin: SkinId = "neon"; // estilo activo; lo cambia setSkin
+
+  // Spritesheet de RETRO. Mientras no carga, RETRO se dibuja como NEÓN.
+  const sheet = new Image();
+  let sheetLoaded = false;
+  sheet.onload = () => {
+    sheetLoaded = true;
+  };
+  sheet.src = SPRITESHEET_SRC;
 
   let rafId: number | null = null;
   let lastTime: number | null = null;
@@ -314,25 +338,98 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
     serve();
   }
 
-  // ── Dibujo (provisional: el paso 4 añade los estilos NEÓN y RETRO) ──────────
+  // ── Dibujo ──────────────────────────────────────────────────────────────────
+  // NEÓN: formas de canvas con la paleta del tema y glow. El glow se apaga
+  // (shadowBlur = 0) tras cada elemento para que no se filtre a los demás.
+  function glow(color: string) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = GLOW_BLUR;
+  }
+
+  function neonBlock(r: Rect, color: string) {
+    const x = r.x + BLOCK_GAP / 2;
+    const y = r.y + BLOCK_GAP / 2;
+    const w = r.w - BLOCK_GAP;
+    const h = r.h - BLOCK_GAP;
+    ctx.fillStyle = color;
+    glow(color);
+    ctx.fillRect(x, y, w, h);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = SHINE;
+    ctx.fillRect(x, y, w, SHINE_H);
+  }
+
+  function neonExplosion(exp: Explosion) {
+    const t = exp.elapsed / EXPLOSION_DURATION;
+    const scale = 1 + EXPLOSION_GROW * t;
+    const w = exp.w * scale;
+    const h = exp.h * scale;
+    const color = NEON.blocks[exp.color];
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = color;
+    glow(color);
+    ctx.fillRect(exp.x + (exp.w - w) / 2, exp.y + (exp.h - h) / 2, w, h);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  function neonPaddle() {
+    ctx.fillStyle = NEON.paddle;
+    glow(NEON.paddle);
+    ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+    ctx.shadowBlur = 0;
+  }
+
+  function neonBall() {
+    ctx.fillStyle = NEON.ball;
+    glow(NEON.ball);
+    ctx.beginPath();
+    ctx.arc(
+      ball.x + ball.w / 2,
+      ball.y + ball.h / 2,
+      ball.w / 2,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // RETRO: sprites del original escalados al tamaño lógico.
+  function sprite(src: SpriteRect, r: Rect) {
+    ctx.drawImage(sheet, src.sx, src.sy, src.sw, src.sh, r.x, r.y, r.w, r.h);
+  }
+
+  function retroExplosion(exp: Explosion) {
+    const frames = EXPLOSION_FRAMES[exp.color];
+    const i = Math.min(
+      Math.floor((exp.elapsed / EXPLOSION_DURATION) * frames.length),
+      frames.length - 1,
+    );
+    sprite(frames[i], exp);
+  }
+
   function draw() {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const retro = skin === "retro" && sheetLoaded;
+
     for (const b of blocks) {
       if (!b.alive) continue;
-      ctx.fillStyle = NEON.blocks[b.color];
-      ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+      if (retro) sprite(SPRITES.blocks[b.color], b);
+      else neonBlock(b, NEON.blocks[b.color]);
     }
     for (const exp of explosions) {
-      ctx.globalAlpha = 1 - exp.elapsed / EXPLOSION_DURATION;
-      ctx.fillStyle = NEON.blocks[exp.color];
-      ctx.fillRect(exp.x, exp.y, exp.w, exp.h);
-      ctx.globalAlpha = 1;
+      if (retro) retroExplosion(exp);
+      else neonExplosion(exp);
     }
-    ctx.fillStyle = NEON.paddle;
-    ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
-    ctx.fillStyle = NEON.ball;
-    ctx.fillRect(ball.x, ball.y, ball.w, ball.h);
+    if (retro) {
+      sprite(SPRITES.paddle, paddle);
+      sprite(SPRITES.ball, ball);
+    } else {
+      neonPaddle();
+      neonBall();
+    }
   }
 
   // ── Bucle ───────────────────────────────────────────────────────────────────
@@ -381,8 +478,14 @@ export const createBloqueBuster: CreateGame = (canvas, callbacks) => {
       phase = "ready";
       emitStats();
     },
+    // Solo cambia el dibujo: el bucle redibuja en cada frame, también en
+    // pausa y en FIN. Los ids desconocidos se ignoran.
+    setSkin(id) {
+      if (isSkinId(id)) skin = id;
+    },
     destroy() {
       if (rafId !== null) cancelAnimationFrame(rafId);
+      sheet.onload = null;
       rafId = null;
       stopSounds();
       window.removeEventListener("keydown", onKeyDown);
