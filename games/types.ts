@@ -6,6 +6,7 @@ export type GameStats = {
   level: number;
   lives?: number; // juegos con vidas (ASTEROIDES)
   lines?: number; // juegos de líneas (BLOQUES)
+  length?: number; // longitud de la serpiente (SERPENTINA)
 };
 
 export type GameCallbacks = {

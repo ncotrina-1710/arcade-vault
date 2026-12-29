@@ -52,7 +52,8 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
   const side = entry?.side ?? "lives";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameInstance | null>(null);
-  const [{ score, lives = 0, lines = 0, level }, setStats] = useState(START);
+  const [{ score, lives = 0, lines = 0, length = 0, level }, setStats] =
+    useState(START);
   // Solo con motor: la partida espera a que se pulse Space.
   const [ready, setReady] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -225,10 +226,15 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
                 {lives > 0 ? "♥ ".repeat(lives).trim() : "—"}
               </div>
             </div>
-          ) : (
+          ) : side === "lines" ? (
             <div className="hud-stat lives">
               <div className="l">Líneas</div>
               <div className="v">{lines}</div>
+            </div>
+          ) : (
+            <div className="hud-stat lives">
+              <div className="l">Longitud</div>
+              <div className="v">{length}</div>
             </div>
           )}
           <div className="hud-stat level">

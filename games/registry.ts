@@ -1,12 +1,13 @@
 import { createAsteroides } from "./asteroides/engine";
 import { createBloqueBuster } from "./bloque-buster/engine";
 import { createBloques } from "./bloques/engine";
+import { createSerpentina } from "./serpentina/engine";
 import type { CreateGame } from "./types";
 
 export type EngineEntry = {
   create: CreateGame;
   controls: readonly (readonly [keys: string, action: string])[]; // leyenda del overlay de inicio
-  side: "lives" | "lines"; // marcador del HUD junto a la puntuación
+  side: "lives" | "lines" | "length"; // marcador del HUD junto a la puntuación
   skins?: readonly (readonly [id: string, label: string])[]; // el primero es el de por defecto
 };
 
@@ -52,5 +53,13 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       ["neon", "NEÓN"],
       ["retro", "RETRO"],
     ],
+  },
+  serpentina: {
+    create: createSerpentina,
+    controls: [
+      ["← → ↑ ↓ / WASD", "MOVER"],
+      ["P / ESC", "PAUSA"],
+    ],
+    side: "length",
   },
 };

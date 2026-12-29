@@ -21,10 +21,13 @@ function toGame(row: Tables<"games">): Game {
 
 // Catálogo ordenado por sort_order. Sin variables de Supabase o si la
 // consulta falla, devuelve GAMES de lib/data.ts (seed y respaldo).
+// "minutes": los cambios hechos directamente en la tabla games (p. ej. una
+// migración que activa un juego con playable = true) se ven en ~1 minuto sin
+// reiniciar el servidor ni redesplegar.
 export async function getGames(): Promise<Game[]> {
   "use cache";
   cacheTag("games");
-  cacheLife("days");
+  cacheLife("minutes");
 
   const supabase = createPublicClient();
   if (!supabase) return GAMES;
