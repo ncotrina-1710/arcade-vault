@@ -8,7 +8,6 @@ import {
   type Board,
   type Piece,
   BLOCK,
-  COLORS,
   COLS,
   LINE_SCORES,
   ROWS,
@@ -17,6 +16,7 @@ import {
   randomPiece,
   rotateCW,
 } from "./pieces";
+import { type Skin, SKINS, isSkinId } from "./skins";
 
 type Phase = "ready" | "playing" | "paused" | "gameover";
 
@@ -39,15 +39,12 @@ const NEXT_SIZE = 4 * BLOCK; // 120×120
 const NEXT_X = WELL_X + WELL_W + 30;
 const NEXT_Y = 40;
 
-// Paleta del original (tema oscuro).
-const PALETTE = {
-  bg: "#000",
-  well: "#1a1a25",
-  grid: "#22222e",
-  border: "#2a2a3a",
-  label: "#555570",
-  shine: "rgba(255,255,255,0.12)",
-};
+// Acabados de casilla, comunes a todos los estilos.
+const SHINE = "rgba(255,255,255,0.12)"; // flat: franja superior
+const BEVEL_LIGHT = "rgba(255,255,255,0.35)"; // bevel: arriba e izquierda
+const BEVEL_DARK = "rgba(0,0,0,0.35)"; // bevel: abajo y derecha
+const BEVEL = 4;
+const GLOW_BLUR = 12;
 
 // Desplazamientos laterales que se prueban al rotar (wall kicks).
 const KICKS = [0, -1, 1, -2, 2];
@@ -71,6 +68,7 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
   let dropAccum = 0;
   let dropInterval = intervalFor(1);
   let phase: Phase = "ready";
+  let skin: Skin = SKINS.retro; // estilo activo; lo cambia setSkin
 
   let rafId: number | null = null;
   let lastTime: number | null = null;
@@ -226,7 +224,7 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
   }
 
   // ── Dibujo ──────────────────────────────────────────────────────────────────
-  // Colores del original, sin glow. (ox, oy) es la esquina de la rejilla en px.
+  // Casilla según el estilo activo. (ox, oy) es la esquina de la rejilla en px.
   function drawBlock(
     ox: number,
     oy: number,
@@ -235,15 +233,37 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
     colorIndex: number,
     alpha = 1,
   ) {
-    const color = COLORS[colorIndex];
+    const color = skin.colors[colorIndex];
     if (!color) return;
-    const x = ox + col * BLOCK + 1;
-    const y = oy + row * BLOCK + 1;
     ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
-    ctx.fillRect(x, y, BLOCK - 2, BLOCK - 2);
-    ctx.fillStyle = PALETTE.shine; // brillo superior
-    ctx.fillRect(x, y, BLOCK - 2, 4);
+    if (skin.glow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = GLOW_BLUR;
+    }
+
+    if (skin.block === "bevel") {
+      // Casilla entera con bisel pixelado.
+      const x = ox + col * BLOCK;
+      const y = oy + row * BLOCK;
+      ctx.fillRect(x, y, BLOCK, BLOCK);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = BEVEL_LIGHT;
+      ctx.fillRect(x, y, BLOCK, BEVEL);
+      ctx.fillRect(x, y + BEVEL, BEVEL, BLOCK - BEVEL);
+      ctx.fillStyle = BEVEL_DARK;
+      ctx.fillRect(x + BEVEL, y + BLOCK - BEVEL, BLOCK - BEVEL, BEVEL);
+      ctx.fillRect(x + BLOCK - BEVEL, y + BEVEL, BEVEL, BLOCK - 2 * BEVEL);
+    } else {
+      const x = ox + col * BLOCK + 1;
+      const y = oy + row * BLOCK + 1;
+      ctx.fillRect(x, y, BLOCK - 2, BLOCK - 2);
+      ctx.shadowBlur = 0; // el brillo no lleva glow
+      ctx.fillStyle = SHINE;
+      ctx.fillRect(x, y, BLOCK - 2, 4);
+    }
+
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }
 
@@ -262,22 +282,24 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
   }
 
   function drawWell() {
-    ctx.fillStyle = PALETTE.well;
+    ctx.fillStyle = skin.well;
     ctx.fillRect(WELL_X, WELL_Y, WELL_W, WELL_H);
 
-    // Rejilla
-    ctx.strokeStyle = PALETTE.grid;
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    for (let c = 1; c < COLS; c++) {
-      ctx.moveTo(WELL_X + c * BLOCK, WELL_Y);
-      ctx.lineTo(WELL_X + c * BLOCK, WELL_Y + WELL_H);
+    // Rejilla (Pixel Art no tiene)
+    if (skin.grid) {
+      ctx.strokeStyle = skin.grid;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      for (let c = 1; c < COLS; c++) {
+        ctx.moveTo(WELL_X + c * BLOCK, WELL_Y);
+        ctx.lineTo(WELL_X + c * BLOCK, WELL_Y + WELL_H);
+      }
+      for (let r = 1; r < ROWS; r++) {
+        ctx.moveTo(WELL_X, WELL_Y + r * BLOCK);
+        ctx.lineTo(WELL_X + WELL_W, WELL_Y + r * BLOCK);
+      }
+      ctx.stroke();
     }
-    for (let r = 1; r < ROWS; r++) {
-      ctx.moveTo(WELL_X, WELL_Y + r * BLOCK);
-      ctx.lineTo(WELL_X + WELL_W, WELL_Y + r * BLOCK);
-    }
-    ctx.stroke();
 
     // Piezas fijadas
     for (let r = 0; r < ROWS; r++)
@@ -286,26 +308,27 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
 
     // Fantasma y pieza actual (en "gameover" la pieza que no cabe no se pinta)
     if (phase !== "gameover") {
-      drawShape(WELL_X, WELL_Y, current.shape, current.x, ghostY(), 0.2);
+      const gy = ghostY();
+      drawShape(WELL_X, WELL_Y, current.shape, current.x, gy, skin.ghostAlpha);
       drawShape(WELL_X, WELL_Y, current.shape, current.x, current.y);
     }
 
     // Borde
-    ctx.strokeStyle = PALETTE.border;
+    ctx.strokeStyle = skin.border;
     ctx.lineWidth = 1;
     ctx.strokeRect(WELL_X + 0.5, WELL_Y + 0.5, WELL_W - 1, WELL_H - 1);
   }
 
   function drawNext() {
-    ctx.fillStyle = PALETTE.label;
+    ctx.fillStyle = skin.label;
     ctx.font = "600 12px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillText("SIGUIENTE", NEXT_X, NEXT_Y - 10);
 
-    ctx.fillStyle = PALETTE.well;
+    ctx.fillStyle = skin.well;
     ctx.fillRect(NEXT_X, NEXT_Y, NEXT_SIZE, NEXT_SIZE);
-    ctx.strokeStyle = PALETTE.border;
+    ctx.strokeStyle = skin.border;
     ctx.lineWidth = 1;
     ctx.strokeRect(NEXT_X + 0.5, NEXT_Y + 0.5, NEXT_SIZE - 1, NEXT_SIZE - 1);
 
@@ -317,7 +340,7 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
   }
 
   function draw() {
-    ctx.fillStyle = PALETTE.bg;
+    ctx.fillStyle = skin.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     drawWell();
     drawNext();
@@ -360,6 +383,11 @@ export const createBloques: CreateGame = (canvas, callbacks) => {
       lastTime = null;
       phase = "ready";
       emitStats();
+    },
+    // Solo cambia el dibujo: el bucle redibuja en cada frame, también en
+    // pausa y en FIN. Los ids desconocidos se ignoran.
+    setSkin(id) {
+      if (isSkinId(id)) skin = SKINS[id];
     },
     destroy() {
       if (rafId !== null) cancelAnimationFrame(rafId);

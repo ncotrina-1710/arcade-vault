@@ -19,6 +19,7 @@ export type GameInstance = {
   resume: () => void;
   restart: () => void; // estado inicial y vuelve a "ready"
   destroy: () => void; // cancela el requestAnimationFrame y quita los listeners
+  setSkin?: (id: string) => void; // cambia el estilo y redibuja; no altera la partida
 };
 
 export type CreateGame = (

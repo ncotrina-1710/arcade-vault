@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ENGINES } from "@/games/registry";
 import type { GameInstance, GameStats } from "@/games/types";
 import type { Game } from "@/lib/data";
@@ -10,6 +10,33 @@ import { saveScore } from "@/app/juegos/[id]/jugar/actions";
 
 // En la simulación las vidas nunca bajan de 3.
 const START: GameStats = { score: 0, lives: 3, level: 1 };
+
+// Estilo guardado por juego en localStorage. Se lee con useSyncExternalStore:
+// en el servidor y durante la hidratación vale null (sin avisos de
+// hidratación) y después toma el valor real. localStorage puede fallar
+// (modo privado, almacenamiento bloqueado): entonces se comporta como vacío.
+const skinKey = (gameId: string) => `arcade-vault:skin:${gameId}`;
+
+function readSkin(gameId: string): string | null {
+  try {
+    return window.localStorage.getItem(skinKey(gameId));
+  } catch {
+    return null;
+  }
+}
+
+function writeSkin(gameId: string, id: string) {
+  try {
+    window.localStorage.setItem(skinKey(gameId), id);
+  } catch {
+    // Sin almacenamiento: el estilo dura lo que dure la página.
+  }
+}
+
+function subscribeStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange); // cambios desde otra pestaña
+  return () => window.removeEventListener("storage", onChange);
+}
 
 type GamePlayerProps = {
   game: Game;
@@ -37,6 +64,24 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
   const [editedName, setEditedName] = useState<string | null>(null);
   const name = editedName ?? user?.name ?? "INVITADO";
 
+  // Estilo de piezas: el elegido en esta visita manda; si no, el guardado
+  // (si es válido); si no, el primero del registro.
+  const skins = entry?.skins;
+  const storedSkin = useSyncExternalStore(
+    subscribeStorage,
+    () => readSkin(game.id),
+    () => null,
+  );
+  const [pickedSkin, setPickedSkin] = useState<string | null>(null);
+  const indexOfSkin = (id: string | null) =>
+    id && skins ? skins.findIndex(([s]) => s === id) : -1;
+  const pickedIndex = indexOfSkin(pickedSkin);
+  const storedIndex = indexOfSkin(storedSkin);
+  const skinIndex =
+    pickedIndex >= 0 ? pickedIndex : storedIndex >= 0 ? storedIndex : 0;
+  const skin = skins?.[skinIndex]; // [id, label] o undefined sin estilos
+  const skinId = skin?.[0];
+
   // Juego real: el motor dibuja en el canvas y avisa al HUD y al modal.
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -51,6 +96,19 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
       engineRef.current = null;
     };
   }, [createGame]);
+
+  // Aplica el estilo al motor al crearlo y cada vez que cambia. Va después
+  // del efecto que crea el motor, así engineRef ya está listo.
+  useEffect(() => {
+    if (skinId) engineRef.current?.setSkin?.(skinId);
+  }, [createGame, skinId]);
+
+  const cycleSkin = () => {
+    if (!skins) return;
+    const [nextId] = skins[(skinIndex + 1) % skins.length];
+    setPickedSkin(nextId);
+    writeSkin(game.id, nextId);
+  };
 
   const playing = !!createGame && !ready && !paused && !over;
 
@@ -180,6 +238,18 @@ export function GamePlayer({ game, canSave }: GamePlayerProps) {
         </div>
         <div className="hud-actions">
           {/* blur(): que Space no vuelva a pulsar el botón en vez de disparar */}
+          {skin && (
+            <button
+              className="btn"
+              aria-label={`Cambiar estilo de las piezas (actual: ${skin[1]})`}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                cycleSkin();
+              }}
+            >
+              ESTILO: {skin[1]}
+            </button>
+          )}
           <button
             className="btn yellow"
             onClick={(e) => {

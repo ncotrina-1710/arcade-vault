@@ -6,6 +6,7 @@ export type EngineEntry = {
   create: CreateGame;
   controls: readonly (readonly [keys: string, action: string])[]; // leyenda del overlay de inicio
   side: "lives" | "lines"; // marcador del HUD junto a la puntuación
+  skins?: readonly (readonly [id: string, label: string])[]; // el primero es el de por defecto
 };
 
 // Registro id del catálogo → motor real. Los juegos que no están aquí siguen
@@ -31,5 +32,11 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       ["P / ESC", "PAUSA"],
     ],
     side: "lines",
+    skins: [
+      ["retro", "RETRO"],
+      ["neon", "NEÓN"],
+      ["pastel", "PASTEL"],
+      ["pixel", "PIXEL ART"],
+    ],
   },
 };

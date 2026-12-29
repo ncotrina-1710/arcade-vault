@@ -1,6 +1,6 @@
 # SPEC 07 — Juego real BLOQUES
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-28
 > **Objetivo:** Portar a TypeScript el juego de piezas de `references/started-games/03-tetris/` como BLOQUES, que sustituye a CAÍDA en el catálogo, se juega en `/juegos/bloques/jugar` y guarda puntuaciones en el leaderboard.
@@ -21,7 +21,8 @@ Es el segundo juego real y el primero sin vidas. El registro de motores y el HUD
 - Motor portado a TypeScript en `games/bloques/`, sin variables globales ni `document.getElementById`.
 - Las reglas del original sin cambios, salvo la 8.ª pieza «tuerca», que se desactiva: tablero 10×20, rotación con wall kicks, pieza fantasma, bajada rápida, caída instantánea, puntuación, niveles y velocidad.
 - Un solo canvas de 800×600: pozo de 300×600 centrado y panel SIGUIENTE a la derecha con la próxima pieza.
-- Colores del original, sin glow.
+- Colores del original, sin glow, en el estilo por defecto (Retro).
+- Cuatro estilos visuales de piezas y pozo: Retro (por defecto), Neón, Pastel y Pixel Art. Se cambian con un botón ESTILO en el HUD, en cualquier momento, y el último elegido se recuerda en `localStorage`.
 - `Space` empieza la partida. Durante la partida, `Space` es caída instantánea y se ignoran sus repeticiones.
 - Pausa, auto-pausa, FIN, JUGAR DE NUEVO y modal de guardado con el comportamiento actual de la plataforma.
 - Portada nueva `cover-bloques` en `app/globals.css`. Se borra `cover-tetro`.
@@ -30,7 +31,9 @@ Es el segundo juego real y el primero sin vidas. El registro de motores y el HUD
 
 - Redirección de `/juegos/caida` a `/juegos/bloques`.
 - Tamaño de canvas configurable por juego y letterbox.
-- Tema claro/oscuro del original y su clave de `localStorage`.
+- Tema claro/oscuro del original y su clave de `localStorage` (los estilos de pieza lo sustituyen).
+- Estilos visuales para ASTEROIDES u otros juegos, y guardar el estilo por usuario en Supabase.
+- Que la portada `cover-bloques` cambie según el estilo elegido.
 - Hold, bolsa de 7 piezas, T-spin, combos o cualquier regla que no esté en el original.
 - Animación al limpiar líneas.
 - Sonido.
@@ -81,7 +84,7 @@ Entrada de `GAMES` en `lib/data.ts` (sustituye a CAÍDA, en la misma posición):
 ### Contrato y registro
 
 ```ts
-// games/types.ts — GameStats cambia; GameCallbacks, GameInstance y CreateGame no.
+// games/types.ts — GameStats cambia (paso 1) y GameInstance gana setSkin? (paso 7); GameCallbacks y CreateGame no.
 export type GameStats = {
   score: number;
   level: number;
@@ -164,16 +167,78 @@ Convenciones:
 
 Paleta del canvas (valores del original, sin glow):
 
-| Elemento                        | Color                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Fondo fuera del pozo            | `#000`                                                                                                 |
-| Fondo del pozo                  | `#1a1a25`                                                                                              |
-| Rejilla                         | `#22222e`, línea de 0,5 px                                                                             |
-| Borde del pozo y caja SIGUIENTE | `#2a2a3a`                                                                                              |
-| Etiqueta SIGUIENTE              | `#555570`, monoespaciada                                                                               |
-| Piezas 1–7                      | I `#4dd0e1`, O `#ffd54f`, T `#ba68c8`, S `#81c784`, Z `#e57373`, J `#90caf9`, L `#ffb74d`                 |
-| Brillo de casilla               | franja superior de 4 px `rgba(255,255,255,0.12)`                                                       |
-| Pieza fantasma                  | color de la pieza con `globalAlpha = 0.2`                                                              |
+| Elemento                        | Color                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| Fondo fuera del pozo            | `#000`                                                                                    |
+| Fondo del pozo                  | `#1a1a25`                                                                                 |
+| Rejilla                         | `#22222e`, línea de 0,5 px                                                                |
+| Borde del pozo y caja SIGUIENTE | `#2a2a3a`                                                                                 |
+| Etiqueta SIGUIENTE              | `#555570`, monoespaciada                                                                  |
+| Piezas 1–7                      | I `#4dd0e1`, O `#ffd54f`, T `#ba68c8`, S `#81c784`, Z `#e57373`, J `#90caf9`, L `#ffb74d` |
+| Brillo de casilla               | franja superior de 4 px `rgba(255,255,255,0.12)`                                          |
+| Pieza fantasma                  | color de la pieza con `globalAlpha = 0.2`                                                 |
+
+Esta paleta es el estilo **Retro**, el de por defecto.
+
+### Estilos de piezas (paso 7)
+
+Contrato: `GameInstance` gana un método opcional y `EngineEntry` una lista opcional de estilos. ASTEROIDES no declara ninguno y no cambia.
+
+```ts
+// games/types.ts
+export type GameInstance = {
+  // ...start, pause, resume, restart, destroy sin cambios
+  setSkin?: (id: string) => void; // cambia el estilo y redibuja; no altera la partida
+};
+
+// games/registry.ts
+export type EngineEntry = {
+  // ...create, controls, side sin cambios
+  skins?: readonly (readonly [id: string, label: string])[]; // el primero es el de por defecto
+};
+
+// entrada bloques
+skins: [
+  ["retro", "RETRO"],
+  ["neon", "NEÓN"],
+  ["pastel", "PASTEL"],
+  ["pixel", "PIXEL ART"],
+],
+```
+
+Estilos en `games/bloques/skins.ts`, constantes sin estado:
+
+```ts
+export type Skin = {
+  bg: string; // fondo fuera del pozo
+  well: string; // fondo del pozo y de la caja SIGUIENTE
+  grid: string | null; // null = sin rejilla
+  border: string;
+  label: string; // etiqueta SIGUIENTE
+  colors: (string | null)[]; // null + 7 piezas
+  block: "flat" | "bevel"; // flat = franja de brillo de 4 px; bevel = bisel pixelado
+  glow: boolean; // shadowBlur con el color de la pieza
+  ghostAlpha: number;
+};
+export const SKINS: Record<"retro" | "neon" | "pastel" | "pixel", Skin>;
+```
+
+| Estilo    | Pozo / rejilla / borde              | Piezas I, O, T, S, Z, J, L                                            | Casilla                                                                                                                                                  | Fantasma |
+| --------- | ----------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Retro     | `#1a1a25` / `#22222e` / `#2a2a3a`   | `#4dd0e1` `#ffd54f` `#ba68c8` `#81c784` `#e57373` `#90caf9` `#ffb74d` | `flat`, sin glow                                                                                                                                         | 0,2      |
+| Neón      | `#0a0a18` / `#16162a` / `#00f5ff`   | `#00f5ff` `#f5ff00` `#aa00ff` `#00ff88` `#ff006e` `#3d7bff` `#ff7700` | `flat` con glow (`shadowBlur` 12 en el color de la pieza)                                                                                                | 0,25     |
+| Pastel    | `#f3eef7` / `#e2dbea` / `#cfc4dc`   | `#9ddfe8` `#fbe7a1` `#d4b5f0` `#b5e3bd` `#f4b3bd` `#b5c9f4` `#f9cda3` | `flat`, sin glow                                                                                                                                         | 0,35     |
+| Pixel Art | `#101018` / sin rejilla / `#3a3a50` | `#3cbcfc` `#fcd800` `#9878f8` `#58d854` `#f83800` `#0078f8` `#fc7460` | `bevel`: casilla entera, 4 px más claros arriba e izquierda (`rgba(255,255,255,0.35)`) y 4 px más oscuros abajo y derecha (`rgba(0,0,0,0.35)`), sin glow | 0,3      |
+
+En todos los estilos el fondo fuera del pozo es `#000` y la etiqueta SIGUIENTE usa el color de borde atenuado (`label`): Retro `#555570`, Neón `#5a8a9a`, Pastel `#8a7fa0`, Pixel Art `#6a6a88`.
+
+Botón ESTILO en el HUD de `GamePlayer`:
+
+- Solo aparece si `entry.skins` existe. Va en `hud-actions`, antes de PAUSA, con la clase `btn` y el texto `ESTILO: <label>` (p. ej. `ESTILO: RETRO`).
+- Cada clic pasa al siguiente estilo de la lista, en ciclo, y llama a `engine.setSkin(id)`. Funciona en cualquier fase: lista, jugando, en pausa y en FIN. No pausa ni reanuda.
+- Como los demás botones del HUD, hace `blur()` al pulsarlo para que `Space` no vuelva a activarlo.
+- Se guarda en `localStorage` con la clave `arcade-vault:skin:<game.id>`. Se lee después del montaje (nunca durante el render, para no provocar avisos de hidratación); un valor que no esté en `entry.skins` se ignora y se usa el primero.
+- JUGAR DE NUEVO conserva el estilo.
 
 ## Correspondencia de archivos
 
@@ -187,6 +252,10 @@ Paleta del canvas (valores del original, sin glow):
 | —                                                  | `supabase/migrations/<version>_replace_caida_with_bloques.sql` | Nuevo                                            |
 | —                                                  | `lib/data.ts`                                                  | Cambia: CAÍDA → BLOQUES                          |
 | —                                                  | `app/globals.css`                                              | Cambia: `cover-bloques` nueva, sin `cover-tetro` |
+| —                                                  | `games/bloques/skins.ts`                                       | Nuevo (paso 7): tipo `Skin` y `SKINS`            |
+| —                                                  | `games/types.ts`, `games/registry.ts`                          | Cambia (paso 7): `setSkin?` y `skins?`           |
+| —                                                  | `games/bloques/engine.ts`                                      | Cambia (paso 7): dibujo según el estilo activo   |
+| —                                                  | `components/game-player.tsx`                                   | Cambia (paso 7): botón ESTILO y `localStorage`   |
 
 - `games/bloques/engine.ts` exporta `createBloques: CreateGame`.
 - El motor escucha `keydown` en `window` solo en fase `playing`. Ignora los eventos cuyo destino es un `input` o `textarea`. Solo llama a `preventDefault` en flechas y `Space`.
@@ -197,6 +266,8 @@ Paleta del canvas (valores del original, sin glow):
 - No se portan el panel HTML, el overlay PAUSA/GAME OVER, el botón de tema, `updateHUD` ni `style.css`.
 - `index.html`, `style.css`, `README.md` y `CLAUDE.md` de la referencia no se portan.
 - `GamePlayer` lee `ENGINES[game.id]` y usa `entry.create`, `entry.controls` y `entry.side`. Se elimina la constante `CONTROLS`.
+- El estilo activo vive dentro de `createBloques` (empieza en `retro`). `setSkin(id)` lo cambia si existe en `SKINS` e ignora ids desconocidos; el bucle ya redibuja cada frame, también en pausa y en FIN. El motor no lee ni escribe `localStorage`: eso es de `GamePlayer`.
+- El glow de Neón se limita a las casillas (`shadowBlur` se restablece a 0 tras dibujarlas) para que la rejilla y el texto no lo hereden.
 
 ## Plan de implementación
 
@@ -208,6 +279,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 4. **Dibujo.** Dibujar en el canvas de 800×600 el fondo, el pozo con rejilla y borde, las casillas con brillo, la pieza fantasma, la pieza actual y el panel SIGUIENTE, con la paleta del modelo de datos. Registrar `bloques` en `ENGINES` con su leyenda y `side: "lines"`. Prueba: `npm run build` pasa y las rutas existentes no cambian.
 5. **Catálogo.** Comprobar con `execute_sql` que `select count(*) from scores where game_id = 'caida'` da 0. Aplicar la migración con `apply_migration` y guardar el archivo con la versión de `list_migrations`. Sustituir la entrada de CAÍDA en `GAMES`. Reiniciar `next dev` para que el catálogo cacheado se renueve. Prueba: la biblioteca muestra BLOQUES en la 2.ª posición, `/juegos/bloques/jugar` se juega con teclado y `/juegos/caida` devuelve la 404.
 6. **Portada.** Diseñar `cover-bloques` en `app/globals.css` con `/frontend-design`, en la línea de las demás `cover-*`. Borrar `.cover-tetro` y su `::after`. Prueba: la tarjeta y la ficha de BLOQUES muestran la portada nueva y `cover-tetro` no aparece en el repositorio salvo en `specs/`.
+7. **Estilos de piezas.** Crear `games/bloques/skins.ts` con `Skin` y `SKINS` (tabla del modelo de datos). Pasar el dibujo del motor a leer el estilo activo (fondo, pozo, rejilla opcional, borde, etiqueta, colores, `flat`/`bevel`, glow y alfa del fantasma) y añadir `setSkin`. Añadir `setSkin?` a `GameInstance` y `skins?` a `EngineEntry`, con los cuatro estilos en la entrada `bloques`. Con `/frontend-design`, añadir a `GamePlayer` el botón `ESTILO: <label>` que recorre los estilos, llama a `setSkin` y guarda en `localStorage`; al montar, leer el valor guardado y aplicarlo. Prueba: `npm run build` pasa, ASTEROIDES no muestra el botón y en BLOQUES cada clic cambia el estilo y se mantiene al recargar.
 
 ## Criterios de aceptación
 
@@ -247,7 +319,7 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 - [ ] La caída instantánea suma 2 puntos por fila recorrida y la bajada rápida 1 por fila.
 - [ ] Al llegar a 10 líneas el nivel del HUD pasa a 02 y las piezas caen más rápido.
 - [ ] El panel SIGUIENTE muestra la pieza que aparece a continuación.
-- [ ] El pozo, la rejilla y las piezas usan los colores de la paleta del original, sin glow.
+- [ ] Con el estilo Retro, el pozo, la rejilla y las piezas usan los colores de la paleta del original, sin glow.
 - [ ] Mientras se juega, las flechas y `Space` no hacen scroll de la página.
 - [ ] El canvas llena `.crt-screen` sin deformarse a 1440 px y a 390 px de ancho.
 
@@ -263,6 +335,17 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 - [ ] Sin `.env.local`, BLOQUES se juega y el modal no muestra GUARDAR.
 - [ ] JUGAR DE NUEVO deja puntuación 0, líneas 0, nivel 01, pozo vacío y el overlay de inicio.
 - [ ] SALIR y VOLVER AL VAULT detienen el bucle: tras navegar, no quedan listeners de teclado del juego ni `requestAnimationFrame` activos.
+
+**Estilos de piezas**
+
+- [ ] La primera visita a BLOQUES (sin nada en `localStorage`) muestra `ESTILO: RETRO` y la paleta del original.
+- [ ] Cada clic en ESTILO pasa a NEÓN, PASTEL, PIXEL ART y vuelve a RETRO, y el canvas cambia al instante con los colores de la tabla de estilos.
+- [ ] Neón dibuja las casillas con glow; Pastel tiene el pozo claro; Pixel Art dibuja casillas con bisel y sin rejilla.
+- [ ] Cambiar de estilo durante la partida, en pausa o con el modal de FIN no altera la puntuación, la pieza ni la fase.
+- [ ] Tras pulsar ESTILO con el ratón, `Space` suelta la pieza y no vuelve a cambiar el estilo.
+- [ ] Al recargar la página se mantiene el último estilo elegido, sin avisos de hidratación en la consola. JUGAR DE NUEVO también lo conserva.
+- [ ] Un valor desconocido en `arcade-vault:skin:bloques` se ignora y se usa Retro.
+- [ ] ASTEROIDES y los juegos simulados no muestran el botón ESTILO.
 
 ## Decisiones
 
@@ -286,8 +369,16 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 - **No:** ocultar VIDAS sin mostrar otro marcador. El usuario prefirió ver las líneas en el HUD.
 - **Sí:** `lives` pasa a opcional en `GameStats`. BLOQUES no tiene vidas y no envía un valor inventado.
 - **Sí:** la leyenda de controles pasa al registro. Cada juego tiene la suya sin tocar `GamePlayer`.
-- **Sí:** colores del original, sin glow, con su fondo `#1a1a25` y rejilla en el pozo. Lo eligió el usuario.
-- **No:** paleta neón del tema.
+- **Sí:** colores del original, sin glow, con su fondo `#1a1a25` y rejilla en el pozo, como estilo por defecto (Retro). Lo eligió el usuario.
+- **No:** paleta neón del tema como única paleta. Pasa a ser uno de los estilos elegibles.
+- **Sí:** cuatro estilos de piezas (Retro, Neón, Pastel, Pixel Art) añadidos a esta spec como paso 7 en lugar de abrir otra. Lo eligió el usuario.
+- **Sí:** se cambian con un botón ESTILO en el HUD, en cualquier momento. Lo eligió el usuario.
+- **No:** elegir el estilo en el overlay de inicio o en la ficha. El usuario prefirió poder cambiarlo en plena partida.
+- **Sí:** cada estilo cambia piezas y pozo (fondo, rejilla, borde, fantasma) para que el conjunto sea coherente. Lo eligió el usuario.
+- **Sí:** el estilo se recuerda en `localStorage`, sin tocar Supabase. Lo eligió el usuario.
+- **Sí:** Retro es el estilo por defecto. Lo eligió el usuario.
+- **Sí:** el registro declara los estilos (`skins?`) y el motor expone `setSkin?`; los dos son opcionales, así ASTEROIDES no cambia y otro juego puede añadir estilos sin tocar `GamePlayer`.
+- **No:** guardar el estilo dentro del motor o pasarlo a `CreateGame`. `localStorage` es estado de la plataforma, como la pausa.
 - **Sí:** `Space` empieza la partida, como en ASTEROIDES, y el motor ignora las repeticiones de `Space`. Lo eligió el usuario.
 - **No:** `Enter` como tecla de inicio. Rompería la coherencia con ASTEROIDES.
 - **Sí:** flechas con la repetición del teclado del sistema, como el original. Un DAS propio es una mecánica nueva.
@@ -307,12 +398,17 @@ Cada paso deja la app funcionando con `npm run dev`. Antes de tocar `GamePlayer`
 | El efecto de `GamePlayer` se recrea en cada render si la dependencia deja de ser estable.                 | La dependencia es `entry.create`, una función de módulo.                                                              |
 | En desarrollo, Strict Mode monta el efecto dos veces y podría haber dos bucles.                           | `destroy()` cancela el `requestAnimationFrame` y quita los listeners.                                                 |
 | Un `dt` enorme al reanudar baja la pieza varias filas de golpe.                                           | Al reanudar se reinicia `lastTime` y se mantiene el tope de 0,05 s.                                                   |
+| Leer `localStorage` durante el render provoca avisos de hidratación (el servidor no lo tiene).            | Se lee en un efecto tras montar el motor y se aplica con `setSkin`. Criterio específico.                              |
+| El glow de Neón se filtra a la rejilla, al borde o a la etiqueta SIGUIENTE.                               | `shadowBlur` vuelve a 0 después de cada casilla.                                                                      |
+| El botón ESTILO conserva el foco y `Space` lo vuelve a pulsar en vez de soltar la pieza.                  | `blur()` al hacer clic, como PAUSA y FIN. Criterio específico.                                                        |
+| El pozo claro de Pastel deja la pieza fantasma invisible.                                                 | Pastel usa `ghostAlpha` 0,35 en lugar de 0,2.                                                                         |
 
 ## Lo que **no** está en esta spec
 
 - Redirección de `/juegos/caida`.
 - Tamaño de canvas configurable y letterbox.
 - Tema claro/oscuro del original.
+- Estilos visuales en otros juegos, estilo guardado por usuario en Supabase y portada que cambie según el estilo.
 - Hold, bolsa de 7, T-spin, combos o animación de líneas.
 - Sonido, controles táctiles y DAS propio.
 - Tests automatizados.
