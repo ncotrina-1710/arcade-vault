@@ -1,6 +1,7 @@
 import { createAsteroides } from "./asteroides/engine";
 import { createBloqueBuster } from "./bloque-buster/engine";
 import { createBloques } from "./bloques/engine";
+import { createSerpentina } from "./serpentina/engine";
 import type { CreateGame } from "./types";
 
 export type EngineEntry = {
@@ -52,5 +53,13 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       ["neon", "NEÓN"],
       ["retro", "RETRO"],
     ],
+  },
+  serpentina: {
+    create: createSerpentina,
+    controls: [
+      ["← → ↑ ↓ / WASD", "MOVER"],
+      ["P / ESC", "PAUSA"],
+    ],
+    side: "length",
   },
 };
