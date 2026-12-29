@@ -1,5 +1,5 @@
 import type { CreateGame, GameStats } from "../types";
-import { FRUITS } from "./fruits";
+import { FRUIT_SIZE, FRUITS } from "./fruits";
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 const COLS = 40,
@@ -11,6 +11,15 @@ const FRUITS_PER_LEVEL = 5;
 const BASE_SPEED = 7,
   MAX_SPEED = 20; // casillas/s: min(MAX_SPEED, BASE_SPEED + nivel)
 const MAX_QUEUE = 2; // giros pendientes
+
+// Paleta (valores de app/globals.css)
+const GREEN = "#00ff88"; // --green
+const MAGENTA = "#ff006e"; // --magenta
+const HEAD_COLOR = "#b3ffd9";
+const GRID_COLOR = "rgba(0,255,136,0.06)";
+const BORDER_COLOR = "rgba(0,255,136,0.4)";
+const SNAKE_GLOW = 10;
+const FRUIT_GLOW = 8;
 
 type Phase = "ready" | "playing" | "paused" | "gameover";
 type Dir = "up" | "down" | "left" | "right";
@@ -40,6 +49,26 @@ const KEY_DIR: Readonly<Record<string, Dir>> = {
   KeyA: "left",
   ArrowRight: "right",
   KeyD: "right",
+};
+
+// Ojos de 3×3 px: desplazamiento dentro de la cabeza de 18×18 px.
+const EYES: Record<Dir, readonly (readonly [number, number])[]> = {
+  right: [
+    [11, 3],
+    [11, 12],
+  ],
+  left: [
+    [4, 3],
+    [4, 12],
+  ],
+  up: [
+    [3, 4],
+    [12, 4],
+  ],
+  down: [
+    [3, 11],
+    [12, 11],
+  ],
 };
 
 const speedFor = (level: number) => Math.min(MAX_SPEED, BASE_SPEED + level);
@@ -182,19 +211,94 @@ export const createSerpentina: CreateGame = (canvas, callbacks) => {
     enqueue(next);
   }
 
-  // ── Dibujo (provisional) ────────────────────────────────────────────────────
+  // ── Dibujo ──────────────────────────────────────────────────────────────────
+  // Cada fruta se pinta una vez en un canvas propio de CELL×CELL; así el glow
+  // sigue su silueta y cada frame es un solo drawImage.
+  const fruitSprites = FRUITS.map((f) => {
+    const sprite = document.createElement("canvas");
+    sprite.width = CELL;
+    sprite.height = CELL;
+    const sctx = sprite.getContext("2d");
+    const scale = CELL / FRUIT_SIZE;
+    if (sctx)
+      f.pixels.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          const color = f.colors[row[x]];
+          if (!color) continue; // "." = transparente
+          sctx.fillStyle = color;
+          sctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      });
+    return sprite;
+  });
+
+  function drawGrid() {
+    ctx.strokeStyle = GRID_COLOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 1; x < COLS; x++) {
+      ctx.moveTo(x * CELL + 0.5, 0);
+      ctx.lineTo(x * CELL + 0.5, canvas.height);
+    }
+    for (let y = 1; y < ROWS; y++) {
+      ctx.moveTo(0, y * CELL + 0.5);
+      ctx.lineTo(canvas.width, y * CELL + 0.5);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = BORDER_COLOR;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+  }
+
+  function drawFruit() {
+    if (!fruit) return;
+    ctx.shadowColor = FRUITS[fruit.kind].glow;
+    ctx.shadowBlur = FRUIT_GLOW;
+    ctx.drawImage(
+      fruitSprites[fruit.kind],
+      fruit.cell.x * CELL,
+      fruit.cell.y * CELL,
+    );
+    ctx.shadowBlur = 0;
+  }
+
+  function drawSnake() {
+    const dead = phase === "gameover";
+    const bodyColor = dead ? MAGENTA : GREEN;
+
+    // Cuerpo en un solo trazado: un único relleno con glow.
+    ctx.fillStyle = bodyColor;
+    ctx.shadowColor = bodyColor;
+    ctx.shadowBlur = SNAKE_GLOW;
+    ctx.beginPath();
+    for (let i = 1; i < snake.length; i++)
+      ctx.rect(
+        snake[i].x * CELL + 1,
+        snake[i].y * CELL + 1,
+        CELL - 2,
+        CELL - 2,
+      );
+    ctx.fill();
+
+    // Cabeza más clara (magenta también al morir), con glow.
+    const hx = snake[0].x * CELL + 1;
+    const hy = snake[0].y * CELL + 1;
+    ctx.fillStyle = dead ? MAGENTA : HEAD_COLOR;
+    ctx.fillRect(hx, hy, CELL - 2, CELL - 2);
+    ctx.shadowBlur = 0;
+
+    // Ojos orientados según la dirección.
+    ctx.fillStyle = "#000";
+    for (const [ex, ey] of EYES[dir]) ctx.fillRect(hx + ex, hy + ey, 3, 3);
+  }
+
   function draw() {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    if (fruit) {
-      ctx.fillStyle = FRUITS[fruit.kind].glow;
-      ctx.fillRect(fruit.cell.x * CELL, fruit.cell.y * CELL, CELL, CELL);
-    }
-
-    ctx.fillStyle = phase === "gameover" ? "#ff006e" : "#00ff88";
-    for (const c of snake)
-      ctx.fillRect(c.x * CELL + 1, c.y * CELL + 1, CELL - 2, CELL - 2);
+    drawGrid();
+    drawFruit();
+    drawSnake();
   }
 
   // ── Bucle ───────────────────────────────────────────────────────────────────
