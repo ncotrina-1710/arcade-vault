@@ -32,4 +32,7 @@ Todavía no hay framework de tests configurado.
 - Alias de rutas: `@/*` → raíz del proyecto.
 
 ## Skills
+
 Usa siempre /frontend-design para diseñar la interfaz de usuario.
+
+Para añadir un juego real con leaderboard (desde `references/started-games/` o desde una idea original) usa `/nuevo-juego <referencia o idea>`: genera la spec `specs/NN-juego-<id>.md` siguiendo el patrón de SPEC 05 y SPEC 06. Después se aprueba y se implementa con `/spec-impl`.
