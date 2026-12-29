@@ -6,7 +6,7 @@ import type { CreateGame } from "./types";
 export type EngineEntry = {
   create: CreateGame;
   controls: readonly (readonly [keys: string, action: string])[]; // leyenda del overlay de inicio
-  side: "lives" | "lines"; // marcador del HUD junto a la puntuación
+  side: "lives" | "lines" | "length"; // marcador del HUD junto a la puntuación
   skins?: readonly (readonly [id: string, label: string])[]; // el primero es el de por defecto
 };
 
